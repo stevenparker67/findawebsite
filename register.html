@@ -105,10 +105,56 @@ a { color: #15803d; }
 </form>
 </main>
 <script>
-document.getElementById("registration")
-.addEventListener("submit", function(event) {
+const databaseUrl = "https://ogjavfzcfihsmghxchxi.supabase.co";
+const databaseKey = "sb_publishable_95QFqDHmEn2tDFscVXnIUA_vk2GzmaA";
+
+const form = document.getElementById("registration");
+const message = document.getElementById("message");
+
+form.addEventListener("submit", async function(event) {
   event.preventDefault();
-  alert("Registration preview successful. No payment has been taken.");
+
+  const fields = form.querySelectorAll("input");
+  const button = form.querySelector("button");
+
+  const business = {
+    business_name: fields[0].value.trim(),
+    website: fields[1].value.trim(),
+    email: fields[2].value.trim(),
+    category: fields[3].value.trim(),
+    location: fields[4].value.trim(),
+    description: form.querySelector("textarea").value.trim()
+  };
+
+  button.disabled = true;
+  message.textContent = "Saving your registration...";
+
+  try {
+    const response = await fetch(
+      databaseUrl + "/rest/v1/businesses",
+      {
+        method: "POST",
+        headers: {
+          "apikey": databaseKey,
+          "Content-Type": "application/json",
+          "Prefer": "return=minimal"
+        },
+        body: JSON.stringify(business)
+      }
+    );
+
+    if (!response.ok) {
+      throw new Error("Registration failed");
+    }
+
+    message.textContent = "Registration received successfully. Awaiting approval.";
+    form.reset();
+
+  } catch (error) {
+    message.textContent = "Unable to save registration. Please try again.";
+  } finally {
+    button.disabled = false;
+  }
 });
 </script>
 </body>
