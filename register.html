@@ -1,0 +1,116 @@
+
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Advertise Your Business | FindAWebsite</title>
+<style>
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  font-family: Arial, sans-serif;
+  background: #f1f5f9;
+  color: #14233c;
+}
+header {
+  background: #14233c;
+  color: white;
+  padding: 25px;
+  text-align: center;
+}
+main {
+  max-width: 600px;
+  margin: 25px auto;
+  padding: 20px;
+}
+form {
+  background: white;
+  padding: 24px;
+  border-radius: 15px;
+}
+label {
+  display: block;
+  font-weight: bold;
+  margin-top: 18px;
+}
+input, textarea {
+  width: 100%;
+  padding: 12px;
+  margin-top: 8px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  font-size: 16px;
+}
+.offer {
+  background: #dcfce7;
+  padding: 20px;
+  border-radius: 12px;
+  text-align: center;
+  margin-bottom: 20px;
+}
+button {
+  background: #15803d;
+  color: white;
+  border: none;
+  border-radius: 8px;
+  padding: 15px;
+  width: 100%;
+  font-size: 17px;
+  margin-top: 22px;
+}
+a { color: #15803d; }
+</style>
+</head>
+<body>
+<header>
+<h1>FindAWebsite</h1>
+<p>Helping customers discover your business</p>
+</header>
+<main>
+<a href="index.html">← Back to home</a>
+<h2>Advertise your business</h2>
+
+<div class="offer">
+<h2>First month only 99p</h2>
+<p>Then £1.99 per month or £14.99 per year.</p>
+</div>
+
+<form id="registration">
+<label>Business name</label>
+<input type="text" required>
+
+<label>Business website</label>
+<input type="url" placeholder="https://" required>
+
+<label>Business email</label>
+<input type="email" required>
+
+<label>Business category</label>
+<input type="text" placeholder="e.g. Gifts, Plumbing" required>
+
+<label>Location</label>
+<input type="text" placeholder="Town or UK Online" required>
+
+<label>Business description</label>
+<textarea rows="5" maxlength="500" required></textarea>
+
+<label>Business advertising picture</label>
+<input type="file" accept="image/*">
+
+<button type="submit">Continue</button>
+
+<p id="message" role="status"></p>
+<p>Preview only. Registration and payments are not yet active.</p>
+</form>
+</main>
+<script>
+document.getElementById("registration")
+.addEventListener("submit", function(event) {
+  event.preventDefault();
+  document.getElementById("message").textContent =
+  "Registration preview complete. No information has been submitted and no payment has been taken.";
+});
+</script>
+</body>
+</html>
