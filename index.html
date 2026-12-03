@@ -145,7 +145,7 @@ const { data, error } = await db
   document.getElementById("results").innerHTML =
     matches.length ? matches.map(b => `
       <div class="business">
-      ${b.image ? `<img src="${b.image}" alt="Business image" onerror="this.remove()">` : ""}
+      ${b.image ? `<img src="${b.image}" alt="Business image" style="width:100%;max-height:220px;object-fit:contain;border-radius:12px;" onerror="this.remove()">` : ""}
         <h3>${b.name}</h3>
         <p>${b.description}</p>
         <p>${b.location}</p>
