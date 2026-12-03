@@ -118,12 +118,24 @@ const businesses = [
     website: "https://vivelloshop.co.uk"
   }
 ];
-
-function searchBusinesses() {
+const db = supabase.createClient(
+  "https://ogjavfzcfihsmghxchxi.supabase.co",
+  "sb_publishable_95QFqDHmEn2tDFscVXnIUA_vk2GzmaA"
+);
+async function searchBusinesses() {
   const keyword = document.getElementById("keyword").value.toLowerCase().trim();
   const location = document.getElementById("location").value.toLowerCase().trim();
-
-  const matches = businesses.filter(b =>
+const { data, error } = await db
+  .from("businesses")
+  .select("business_name, website, category, location, description, image_url")
+  .eq("approved", true);
+  if (error) console.error(error);
+  const matches = [...businesses, ...(data || []).map(b => ({
+  ...b,
+  name: b.business_name,
+  image: b.image_url,
+  location: b.location || ""
+}))].filter(b =>
     (b.name + " " + b.description + " " + b.category)
     .toLowerCase().includes(keyword) &&
     (b.location.toLowerCase().includes(location) ||
