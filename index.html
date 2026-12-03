@@ -1,0 +1,149 @@
+
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FindAWebsite | Discover UK Businesses</title>
+<style>
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  font-family: Arial, sans-serif;
+  background: #f4f7fb;
+  color: #183047;
+}
+header {
+  background: #102b46;
+  color: white;
+  padding: 24px;
+  text-align: center;
+}
+header span { color: #5ee0b0; }
+.hero {
+  text-align: center;
+  padding: 40px 20px;
+}
+h1 { font-size: 32px; }
+.search {
+  max-width: 600px;
+  margin: auto;
+}
+input, button {
+  width: 100%;
+  padding: 15px;
+  margin: 6px 0;
+  border-radius: 10px;
+  font-size: 16px;
+}
+input { border: 1px solid #ccd5df; }
+button {
+  background: #087d65;
+  color: white;
+  border: none;
+  cursor: pointer;
+}
+.results {
+  max-width: 600px;
+  margin: auto;
+  padding: 20px;
+}
+.business {
+  background: white;
+  border-radius: 12px;
+  padding: 20px;
+  margin-bottom: 15px;
+  box-shadow: 0 3px 12px #0000000d;
+}
+.business a {
+  color: #087d65;
+  font-weight: bold;
+}
+.advertise {
+  background: #102b46;
+  color: white;
+  text-align: center;
+  padding: 30px 20px;
+}
+footer {
+  text-align: center;
+  padding: 20px;
+  font-size: 13px;
+}
+</style>
+</head>
+<body>
+
+<header>
+  <h2>Find<span>A</span>Website</h2>
+  Discover. Explore. Connect.
+</header>
+
+<section class="hero">
+  <h1>Find the business you're looking for.</h1>
+  <p>Discover UK businesses and visit their websites directly.</p>
+
+  <div class="search">
+    <input id="keyword" placeholder="What are you looking for?">
+    <input id="location" placeholder="Location (optional)">
+    <button onclick="searchBusinesses()">Search businesses</button>
+  </div>
+</section>
+
+<section class="results">
+  <h2>Explore businesses</h2>
+  <div id="results"></div>
+</section>
+
+<section class="advertise">
+  <h2>Own a business?</h2>
+  <p>Help new customers discover your website.</p>
+  <p>Business advertising coming soon.</p>
+  <p>Planned introductory offer: 99p for your first month.</p>
+</section>
+
+<footer>
+  FindAWebsite &copy; 2026
+  <p>Independent UK business discovery platform.</p>
+  <p>Development preview</p>
+</footer>
+
+<script>
+const businesses = [
+  {
+    name: "Vivello",
+    description: "Home accessories, lifestyle products and gifts.",
+    category: "home shopping gifts kitchen decor",
+    location: "UK online",
+    website: "https://vivelloshop.co.uk"
+  }
+];
+
+function searchBusinesses() {
+  const keyword = document.getElementById("keyword").value.toLowerCase().trim();
+  const location = document.getElementById("location").value.toLowerCase().trim();
+
+  const matches = businesses.filter(b =>
+    (b.name + " " + b.description + " " + b.category)
+    .toLowerCase().includes(keyword) &&
+    b.location.toLowerCase().includes(location)
+  );
+
+  document.getElementById("results").innerHTML =
+    matches.length ? matches.map(b => `
+      <div class="business">
+        <h3>${b.name}</h3>
+        <p>${b.description}</p>
+        <p>${b.location}</p>
+        <a href="${b.website}" target="_blank" rel="noopener noreferrer">
+          Visit website
+        </a>
+      </div>
+    `).join("") : "<p>No matching businesses found.</p>";
+}
+
+searchBusinesses();
+</script>
+
+</body>
+</html>
