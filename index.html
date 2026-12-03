@@ -126,7 +126,8 @@ function searchBusinesses() {
   const matches = businesses.filter(b =>
     (b.name + " " + b.description + " " + b.category)
     .toLowerCase().includes(keyword) &&
-    b.location.toLowerCase().includes(location)
+    (b.location.toLowerCase().includes(location) ||
+ b.location.toLowerCase() === "uk online")
   );
 
   document.getElementById("results").innerHTML =
