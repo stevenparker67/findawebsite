@@ -157,6 +157,7 @@ const paymentUrl = new URL(
   ? "https://buy.stripe.com/cNicN6cON2Kj0gD4oSdUY01"
   : "https://buy.stripe.com/9B600keWVgB97J55sWdUY00?prefilled_promo_code=WELCOME99"
 );
+    if (new URLSearchParams(location.search).get("test") === "1") paymentUrl.href = "https://buy.stripe.com/test_28E14oaGG4sDfmmcG27ss00";
 paymentUrl.searchParams.set("client_reference_id", business.id);
 window.location.href = paymentUrl.toString();
   } catch (error) {
