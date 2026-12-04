@@ -122,6 +122,7 @@ form.addEventListener("submit", async function(event) {
   const button = form.querySelector("button");
 
   const business = {
+    id: crypto.randomUUID(),
     business_name: fields[0].value.trim(),
     website: fields[1].value.trim(),
     email: fields[2].value.trim(),
@@ -150,11 +151,14 @@ form.addEventListener("submit", async function(event) {
     if (!response.ok) {
       throw new Error("Registration failed");
     }
-
-    window.location.href = document.getElementById("plan").value === "yearly"
+"https://buy.stripe.com/9B600keWVgB97J55sWdUY00?prefilled_promo_code=WELCOME99";
+const paymentUrl = new URL(
+  document.getElementById("plan").value === "yearly"
   ? "https://buy.stripe.com/cNicN6cON2Kj0gD4oSdUY01"
-  : "https://buy.stripe.com/9B600keWVgB97J55sWdUY00?prefilled_promo_code=WELCOME99";
-
+  : "https://buy.stripe.com/9B600keWVgB97J55sWdUY00?prefilled_promo_code=WELCOME99"
+);
+paymentUrl.searchParams.set("client_reference_id", business.id);
+window.location.href = paymentUrl.toString();
   } catch (error) {
     message.textContent = "Unable to save registration. Please try again.";
   } finally {
