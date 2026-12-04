@@ -147,8 +147,7 @@ form.addEventListener("submit", async function(event) {
       throw new Error("Registration failed");
     }
 
-    message.textContent = "Registration received successfully. Awaiting approval.";
-    form.reset();
+    window.location.href = "https://buy.stripe.com/9B600keWVgB97J55sWdUY00?prefilled_promo_code=WELCOME99";
 
   } catch (error) {
     message.textContent = "Unable to save registration. Please try again.";
