@@ -97,7 +97,11 @@ a { color: #15803d; }
 
 <label>Business advertising picture</label>
 <input type="file" accept="image/*">
-
+<label for="plan">Choose your subscription</label>
+<select id="plan" required style="width:100%;padding:12px;margin-bottom:20px;">
+  <option value="monthly">99p first month, then £1.99/month</option>
+  <option value="yearly">£14.99 per year</option>
+</select>
 <button type="submit">Continue</button>
 
 <p id="message" role="status"></p>
@@ -147,7 +151,9 @@ form.addEventListener("submit", async function(event) {
       throw new Error("Registration failed");
     }
 
-    window.location.href = "https://buy.stripe.com/9B600keWVgB97J55sWdUY00?prefilled_promo_code=WELCOME99";
+    window.location.href = document.getElementById("plan").value === "yearly"
+  ? "https://buy.stripe.com/cNicN6cON2Kj0gD4oSdUY01"
+  : "https://buy.stripe.com/9B600keWVgB97J55sWdUY00?prefilled_promo_code=WELCOME99";
 
   } catch (error) {
     message.textContent = "Unable to save registration. Please try again.";
