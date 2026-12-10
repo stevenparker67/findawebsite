@@ -131,7 +131,7 @@ async function searchBusinesses() {
   const location = document.getElementById("location").value.toLowerCase().trim();
 const { data, error } = await db
   .from("businesses")
-  .select("business_name, website, category, location, description, image_url")
+  .select("business_name, website, category, location, description, image_url, founding_business")
   .eq("approved", true);
   if (error) console.error(error);
   const matches = [...businesses, ...(data || []).map(b => ({
@@ -182,7 +182,12 @@ matches.forEach(b => {
   const loc = document.createElement("p");
   loc.textContent = b.location;
   card.appendChild(loc);
-
+if (b.founding_business === true) {
+  const badge = document.createElement("span");
+  badge.textContent = "⭐ Founding Business";
+  badge.style.cssText = "display:block;background:#fef3c7;color:#92400e;padding:8px;border-radius:6px;font-weight:bold;margin:10px 0;";
+  card.appendChild(badge);
+}
   try {
     const url = new URL(b.website);
     if (["https:", "http:"].includes(url.protocol)) {
