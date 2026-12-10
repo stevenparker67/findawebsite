@@ -100,6 +100,7 @@ a { color: #15803d; }
 <select id="plan" required style="width:100%;padding:12px;margin-bottom:20px;">
   <option value="monthly">99p first month, then £1.99/month</option>
   <option value="yearly">£14.99 per year</option>
+<option value="founding">Founding Business - 12 months FREE (subject to approval)</option>
 </select>
 <button type="submit">Continue</button>
 
@@ -127,7 +128,8 @@ form.addEventListener("submit", async function(event) {
     email: fields[2].value.trim(),
     category: fields[3].value.trim(),
     location: fields[4].value.trim(),
-    description: form.querySelector("textarea").value.trim()
+    description: form.querySelector("textarea").value.trim(),
+founding_requested: document.getElementById("plan").value === "founding"
   };
 
   button.disabled = true;
@@ -150,7 +152,11 @@ form.addEventListener("submit", async function(event) {
     if (!response.ok) {
       throw new Error("Registration failed");
     }
-"https://buy.stripe.com/9B600keWVgB97J55sWdUY00?prefilled_promo_code=WELCOME99";
+if (business.founding_requested) {
+  message.textContent = "Your Founding Business application has been received and is awaiting approval.";
+  form.reset();
+  return;
+}
 const paymentUrl = new URL(
   document.getElementById("plan").value === "yearly"
   ? "https://buy.stripe.com/cNicN6cON2Kj0gD4oSdUY01"
