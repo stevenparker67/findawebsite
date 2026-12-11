@@ -155,7 +155,17 @@ const { data, error } = await db
 results.replaceChildren();
 
 if (!matches.length) {
-  results.textContent = "No matching businesses found.";
+  const empty = document.createElement("div");
+  empty.className = "business";
+  const heading = document.createElement("h3");
+  heading.textContent = "No matching businesses yet";
+  const hint = document.createElement("p");
+  hint.textContent = "Try a different keyword or town. Our network is growing, so check back as more UK businesses join.";
+  const invite = document.createElement("a");
+  invite.href = "register.html";
+  invite.textContent = "Own a business? Register your interest";
+  empty.append(heading, hint, invite);
+  results.appendChild(empty);
 }
 
 matches.forEach(b => {
