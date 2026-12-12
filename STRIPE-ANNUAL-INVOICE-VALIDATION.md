@@ -1,0 +1,3 @@
+# Annual invoice field verification
+
+Actual sandbox annual invoice retrieved and checked using equivalent normalization field expressions. All nine assertions passed: paid, sandbox, GBP, complete lines, matching subscription, annual price, exact initial period, single quantity, non-proration. This is a field-level check, not a signed webhook or renewal test. Clock advance unavailable through connected Stripe operations. No live changes.
