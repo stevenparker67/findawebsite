@@ -1,0 +1,22 @@
+name: Isolated suspension SQL tests
+on:
+  push:
+    branches: [admin-dashboard-preview]
+    paths:
+      - '.github/workflows/isolated-suspension.yml'
+      - 'SUSPENSION-*.sql'
+      - 'run-isolated-suspension-tests.sh'
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Start disposable runner PostgreSQL
+        run: |
+          sudo systemctl start postgresql
+          sudo -u postgres createuser --superuser "$(whoami)"
+      - name: Execute isolated SQL assertions
+        run: bash run-isolated-suspension-tests.sh
