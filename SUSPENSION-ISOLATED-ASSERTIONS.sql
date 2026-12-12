@@ -71,3 +71,33 @@ begin
  end loop;
 end;
 $permissions$;
+
+do $founding$
+declare b uuid:=gen_random_uuid(); u uuid:=gen_random_uuid(); sid uuid:=gen_random_uuid(); i uuid:=gen_random_uuid();
+begin
+ insert into auth.users values(u);
+ insert into auth.sessions values(sid,u);
+ insert into auth.mfa_factors values(u,'verified','totp');
+ insert into private.suspension_owners values(u);
+ insert into public.businesses(id,approved,founding_business,founding_slot,free_until) values(b,true,true,1,now()+interval '12 months');
+ perform set_config('request.jwt.claims',jsonb_build_object('sub',u,'session_id',sid,'aal','aal2','amr',jsonb_build_array(jsonb_build_object('method','totp','timestamp',floor(extract(epoch from clock_timestamp())))))::text,true);
+ execute 'set local role anon';
+ if not exists(select 1 from public.businesses where id=b) then raise exception 'Active founding business hidden'; end if;
+ execute 'reset role';
+ insert into private.suspension_investigations(id,business_id,proposed_state,evidence_assessment,response_assessment,response_opportunity) values(i,b,true,'Fictional evidence','Fictional response',true);
+ perform private.decide_suspension(b,i,true,'Fictional suspension');
+ execute 'set local role anon';
+ if exists(select 1 from public.businesses where id=b) then raise exception 'Suspended founding business visible'; end if;
+ execute 'reset role';
+ i:=gen_random_uuid();
+ insert into private.suspension_investigations(id,business_id,proposed_state,evidence_assessment,response_assessment,response_opportunity) values(i,b,false,'Fictional evidence','Fictional response',true);
+ perform private.decide_suspension(b,i,false,'Fictional reinstatement');
+ execute 'set local role anon';
+ if not exists(select 1 from public.businesses where id=b) then raise exception 'Reinstated founding business hidden'; end if;
+ execute 'reset role';
+ update public.businesses set free_until=now()-interval '1 day' where id=b;
+ execute 'set local role anon';
+ if exists(select 1 from public.businesses where id=b) then raise exception 'Expired founding business visible'; end if;
+ execute 'reset role';
+end;
+$founding$;
