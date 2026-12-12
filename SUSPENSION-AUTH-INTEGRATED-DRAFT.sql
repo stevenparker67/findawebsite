@@ -31,23 +31,6 @@ create table private.suspension_history (
 alter table private.suspension_owners enable row level security;
 alter table private.suspension_history enable row level security;
 revoke all on private.suspension_owners, private.suspension_history from public, anon, authenticated, service_role;
-create function private.decide_suspension(p_business uuid,p_suspend boolean,p_reason text)
-returns void language plpgsql security definer set search_path='' as $$
-declare actor uuid := auth.uid(); old_state boolean;
-begin
- if actor is null or not exists(select 1 from private.suspension_owners where user_id=actor) then raise exception 'Not authorized'; end if;
- if p_suspend is null or p_reason is null or length(btrim(p_reason)) not between 1 and 2000 then raise exception 'Decision and reason required'; end if;
- select suspended into old_state from public.businesses where id=p_business for update;
- if not found then raise exception 'Business not found'; end if;
- if old_state=p_suspend then raise exception 'No state change'; end if;
- insert into private.suspension_history(business_id,owner_id,previous_state,new_state,reason) values(p_business,actor,old_state,p_suspend,btrim(p_reason));
- update public.businesses set suspended=p_suspend where id=p_business;
-end; $$;
-revoke all on function private.decide_suspension(uuid,boolean,text) from public, anon, authenticated, service_role;
--- No public wrapper or owner enrollment yet. Evidence and response review, session verification,
--- owner identity confirmation and permission tests required before enabling any invocation.
-
-
 -- Standalone development draft; requires owner procedure and suspension schema.
 -- Private investigation records must be created by a separately authorized review workflow.
 
@@ -66,13 +49,13 @@ create table private.suspension_investigations (
 alter table private.suspension_investigations enable row level security;
 revoke all on private.suspension_investigations from public,anon,authenticated,service_role;
 -- Replace original draft procedure before any exposure.
-drop function private.decide_suspension(uuid,boolean,text);
+-- No legacy decision procedure is created.
 alter table private.suspension_history add column investigation_id uuid not null unique references private.suspension_investigations(id);
 -- Draft only, not deployed. Requires private.suspension_owners.
 -- Based on Supabase Auth MFA and sessions documentation.
 
 create function private.require_recent_owner()
-returns uuid language plpgsql security definer set search_path='' as $
+returns uuid language plpgsql security definer set search_path='' as $owner_gate$
 declare actor uuid := auth.uid(); claims jsonb := auth.jwt(); sid uuid; entry jsonb; ts numeric; current_epoch numeric := extract(epoch from clock_timestamp()); fresh boolean := false;
 begin
  if actor is null or not exists(select 1 from private.suspension_owners where user_id=actor) then raise exception 'Not authorized'; end if;
@@ -89,7 +72,7 @@ begin
  if not fresh then raise exception 'Recent authenticator verification required'; end if;
  if not exists(select 1 from auth.mfa_factors where user_id=actor and status='verified' and factor_type='totp') then raise exception 'Authenticator unavailable'; end if;
  return actor;
-end; $;
+end; $owner_gate$;
 revoke all on function private.require_recent_owner() from public,anon,authenticated,service_role;
 
 -- Integrate into private.decide_suspension before exposing any wrapper.
@@ -112,7 +95,7 @@ begin
 end; $$;
 revoke all on function private.decide_suspension(uuid,uuid,boolean,text) from public,anon,authenticated,service_role;
 
--- Not executable as a combined migration until prerequisite drafts are consolidated.
+-- Consolidated draft; execution and session semantics still unverified.
 -- No public wrapper, owner enrollment or investigation writer yet. Text presence is not evidence quality.
 
 rollback;
