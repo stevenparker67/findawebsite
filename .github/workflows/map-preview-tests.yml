@@ -1,0 +1,32 @@
+name: Map preview tests
+on:
+  push:
+    branches: [admin-dashboard-preview]
+    paths: [map-preview.html, .github/workflows/map-preview-tests.yml]
+permissions:
+  contents: read
+jobs:
+  directions:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Verify directions URL generation
+        run: |
+          node <<'JS'
+          const assert = require('node:assert/strict');
+          const source = require('node:fs').readFileSync('map-preview.html','utf8');
+          const code = source.slice(source.indexOf('function directions('),source.indexOf('function journeyLinks('));
+          const f = new Function('document',code+';return directions;')({createElement:()=>({})});
+          for(const mode of ['driving','walking','transit']){
+            const a=f({lat:51.5074,lng:-0.1278},mode);
+            const u=new URL(a.href);
+            assert.equal(u.origin,'https://www.google.com');
+            assert.equal(u.pathname,'/maps/dir/');
+            assert.equal(u.searchParams.get('api'),'1');
+            assert.equal(u.searchParams.get('destination'),'51.5074,-0.1278');
+            assert.equal(u.searchParams.get('travelmode'),mode);
+            assert.equal(a.rel,'noopener noreferrer');
+            console.log(mode+' passed');
+          }
+          JS
