@@ -30,3 +30,25 @@ jobs:
             console.log(mode+' passed');
           }
           JS
+      - name: Verify nearest-first distance calculation
+        run: |
+          node <<'JS'
+          const assert=require('node:assert/strict');
+          const source=require('node:fs').readFileSync('map-preview.html','utf8');
+          const code=source.slice(source.indexOf('function distanceMiles('),source.indexOf('function renderLocations('));
+          const {distanceMiles,nearestFirst}=new Function(code+';return {distanceMiles,nearestFirst};')();
+          const london={name:'London',lat:51.5074,lng:-0.1278},cardiff={name:'Cardiff',lat:51.4816,lng:-3.1791},belfast={name:'Belfast',lat:54.5973,lng:-5.9301},edinburgh={name:'Edinburgh',lat:55.9533,lng:-3.1883};
+          const items=[london,cardiff,edinburgh,belfast];
+          assert.equal(distanceMiles(london,london),0);
+          assert.ok(Math.abs(distanceMiles(london,cardiff)-132)<2);
+          assert.ok(Math.abs(distanceMiles(london,cardiff)-distanceMiles(cardiff,london))<1e-9);
+          for(const origin of items){
+            const sorted=nearestFirst(items,origin);
+            assert.equal(sorted[0].name,origin.name);
+            assert.ok(sorted.every((x,i)=>i===0||x.miles>=sorted[i-1].miles));
+          }
+          assert.equal(items[0].name,'London');
+          assert.ok(!('miles' in items[0]));
+          assert.deepEqual(nearestFirst([],london),[]);
+          console.log('Distance and sorting assertions passed');
+          JS
