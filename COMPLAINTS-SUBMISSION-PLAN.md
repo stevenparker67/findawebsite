@@ -10,3 +10,10 @@ Public submission remains disabled until abuse controls are tested.
 - Never automatically suspend a listing based on a complaint.
 - Test valid, invalid, oversized, repeated and unauthorised requests; test administrator access separately.
 - No live deployment or paid service without approval.
+
+## Approved malicious-report safeguards
+- [ ] Test fictional rival businesses submitting false, repeated and coordinated reports.
+- [ ] Flag suspicious patterns for human assessment, without assuming guilt or treating duplicate reports as independent evidence.
+- [ ] Assess evidence and allow a fair business response before final enforcement.
+- [ ] Restrict demonstrated reporting abuse proportionately, with safeguards against blocking genuine complaints.
+- [ ] Never suspend advertising automatically based on complaint volume.
