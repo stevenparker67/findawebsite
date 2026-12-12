@@ -1,0 +1,3 @@
+# Stripe sandbox checkout verification — 12 December 2026
+
+Monthly price 199p, annual 1499p both active. WELCOME99 active, first-time transaction restriction, GBP 100p once coupon. Annual payment link plink_1Ulq8oICENOLQTduh8wiCBDo has promotions disabled and automatic tax disabled (owner confirms not VAT registered). Product renamed Find UK Business Advertising and description updated. Owner screenshot confirms annual checkout product name, description and £14.99/year. Header still FindAWebsite sandbox; account rename not exposed by available Stripe operations. Receipt and live statement branding unverified. No real payment or live changes.
