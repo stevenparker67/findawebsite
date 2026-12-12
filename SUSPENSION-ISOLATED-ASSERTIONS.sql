@@ -29,13 +29,31 @@ begin
  begin perform private.decide_suspension(b,i,true,'Test'); exception when others then if sqlerrm <> 'Not authorized' then raise; end if; denied:=true; end;
  if not denied then raise exception 'Removed owner accepted'; end if;
  insert into private.suspension_owners values(u);
+ perform set_config('test.business_id',b::text,true);
+ execute 'set local role anon';
+ if not exists(select 1 from public.businesses where id=b) then raise exception 'Active business hidden'; end if;
+ execute 'reset role';
  perform private.decide_suspension(b,i,true,'Fictional decision');
+ execute 'set local role anon';
+ if exists(select 1 from public.businesses where id=b) then raise exception 'Suspended business visible'; end if;
+ execute 'reset role';
  if not exists(select 1 from public.businesses where id=b and suspended) then raise exception 'Suspension missing'; end if;
  if (select count(*) from private.suspension_history where business_id=b)<>1 then raise exception 'History missing'; end if;
  if not exists(select 1 from private.suspension_investigations where id=i and consumed_at is not null) then raise exception 'Investigation not consumed'; end if;
  denied:=false;
  begin perform private.decide_suspension(b,i,true,'Replay'); exception when others then if sqlerrm <> 'Invalid investigation' then raise; end if; denied:=true; end;
  if not denied then raise exception 'Replay accepted'; end if;
+ i:=gen_random_uuid();
+ insert into private.suspension_investigations(id,business_id,proposed_state,evidence_assessment,response_assessment,response_opportunity) values(i,b,false,'Fictional reinstatement evidence','Fictional response',true);
+ perform private.decide_suspension(b,i,false,'Fictional reinstatement');
+ execute 'set local role anon';
+ if not exists(select 1 from public.businesses where id=b) then raise exception 'Reinstated active business hidden'; end if;
+ execute 'reset role';
+ update public.businesses set paid_until=now()-interval '1 day' where id=b;
+ execute 'set local role anon';
+ if exists(select 1 from public.businesses where id=b) then raise exception 'Expired business visible'; end if;
+ execute 'reset role';
+
 end;
 $test$;
 -- Not executed. Additional real auth, RLS and concurrency tests required.
