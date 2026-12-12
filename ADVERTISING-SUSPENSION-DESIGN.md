@@ -1,0 +1,5 @@
+# Suspension and payment separation — development design
+
+Read-only database inspection confirmed approved, payment_status, paid_until, free_until and founding_business fields; no suspension-named column. Public SELECT currently requires approval and paid status or valid founding entitlement.
+
+Proposed separate enforcement state, default not suspended, controlled only by authorized owner-approved administrative action with audit history. Public eligibility must require approved AND not suspended AND (valid paid entitlement OR valid founding entitlement). Payment handler may update payment status and expiry only, never approval or enforcement state. Suspension must remain effective through renewal and founding status; reinstatement requires explicit authorized decision and valid entitlement. Protect state from public registration and updates, and ensure all public map/search endpoints enforce the same predicate. Do not deploy until registration grants, admin authorization, refund/cancellation policy and actual RLS tests are reviewed. No schema or live changes made.
