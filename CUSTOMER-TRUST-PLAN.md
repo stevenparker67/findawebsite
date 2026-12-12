@@ -20,3 +20,6 @@ Status: planned, not operational. Do not publish claims of routine monitoring un
 - [ ] Verify customer-facing wording matches actual operational capabilities.
 
 No preferential treatment for paying advertisers. No guarantee of business quality. No new spending or live deployment without approval.
+
+## Approved advertising principle
+Find UK Business controls eligibility to advertise on its platform, not the operations of independent businesses. Paid advertising does not exempt a listing from review. We may investigate credible concerns and proportionately suspend or remove advertising under fair, published terms, with response and appeal opportunities and applicable legal rights. We are not a regulator and do not guarantee products or services. Final terms and implementation remain pending.
