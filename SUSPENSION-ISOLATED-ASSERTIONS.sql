@@ -39,3 +39,17 @@ begin
 end;
 $test$;
 -- Not executed. Additional real auth, RLS and concurrency tests required.
+
+-- Effective permissions, including inherited grants, in the disposable fixture.
+do $permissions$
+declare role_name text;
+begin
+ foreach role_name in array array['anon','authenticated','service_role'] loop
+  if has_function_privilege(role_name,'private.decide_suspension(uuid,uuid,boolean,text)','EXECUTE') then raise exception 'Decision callable by %',role_name; end if;
+  if has_function_privilege(role_name,'private.require_recent_owner()','EXECUTE') then raise exception 'Gate callable by %',role_name; end if;
+  if has_column_privilege(role_name,'public.businesses','suspended','UPDATE') or has_column_privilege(role_name,'public.businesses','suspended','INSERT') then raise exception 'Direct suspension write by %',role_name; end if;
+  if has_table_privilege(role_name,'private.suspension_owners','INSERT') or has_table_privilege(role_name,'private.suspension_owners','UPDATE') or has_table_privilege(role_name,'private.suspension_owners','DELETE') then raise exception 'Owner membership writable by %',role_name; end if;
+  if has_table_privilege(role_name,'private.suspension_history','INSERT') or has_table_privilege(role_name,'private.suspension_history','UPDATE') or has_table_privilege(role_name,'private.suspension_history','DELETE') then raise exception 'History writable by %',role_name; end if;
+ end loop;
+end;
+$permissions$;
