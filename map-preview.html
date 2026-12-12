@@ -6,6 +6,12 @@
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
 <script>
 const examples=[{name:'Example London shop',lat:51.5074,lng:-0.1278},{name:'Example Cardiff service',lat:51.4816,lng:-3.1791},{name:'Example Edinburgh shop',lat:55.9533,lng:-3.1883},{name:'Example Belfast service',lat:54.5973,lng:-5.9301}];
+function directions(b,mode){
+ const url=new URL('https://www.google.com/maps/dir/');
+ url.search=new URLSearchParams({api:'1',destination:b.lat+','+b.lng,travelmode:mode}).toString();
+ const a=document.createElement('a');a.href=url.href;a.target='_blank';a.rel='noopener noreferrer';a.textContent=({driving:'Driving',walking:'Walking',transit:'Public transport'})[mode]+' directions (external map)';return a;
+}
+function journeyLinks(b){const div=document.createElement('div');['driving','walking','transit'].forEach(mode=>{const p=document.createElement('p');p.append(directions(b,mode));div.append(p);});return div;}
 const status=document.getElementById('status');
 if(typeof L==='undefined'){status.textContent='Map unavailable. Example locations are listed below.';}
 else{
@@ -14,8 +20,8 @@ L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribu
 L.control.scale({metric:false,imperial:true}).addTo(map);
 const icon=L.divIcon({className:'pin',iconSize:[18,18],iconAnchor:[9,9]});
 const pins=L.layerGroup().addTo(map);
-examples.forEach(b=>{const label=document.createElement('span');label.textContent=b.name+' — fictional example';L.marker([b.lat,b.lng],{icon,title:b.name,alt:b.name}).addTo(pins).bindPopup(label);});
+examples.forEach(b=>{const label=document.createElement('div');const heading=document.createElement('strong');heading.textContent=b.name+' — fictional example';label.append(heading,journeyLinks(b));L.marker([b.lat,b.lng],{icon,title:b.name,alt:b.name}).addTo(pins).bindPopup(label);});
 document.getElementById('reset').addEventListener('click',reset);const toggle=document.getElementById('toggle');toggle.addEventListener('click',()=>{const visible=map.hasLayer(pins);if(visible)map.removeLayer(pins);else map.addLayer(pins);toggle.setAttribute('aria-pressed',String(!visible));toggle.textContent=visible?'Show example business pins':'Hide example business pins';});status.textContent='Select a green pin to explore a fictional example.';
 }
-examples.forEach(b=>{const p=document.createElement('p');p.textContent=b.name;document.getElementById('locations').append(p);});
+examples.forEach(b=>{const p=document.createElement('p');p.textContent=b.name;document.getElementById('locations').append(p,journeyLinks(b));});
 </script></body></html>
