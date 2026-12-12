@@ -17,3 +17,9 @@ Public submission remains disabled until abuse controls are tested.
 - [ ] Assess evidence and allow a fair business response before final enforcement.
 - [ ] Restrict demonstrated reporting abuse proportionately, with safeguards against blocking genuine complaints.
 - [ ] Never suspend advertising automatically based on complaint volume.
+
+## Owner approval and joint review
+- [ ] Private, permission-controlled complaint review with assistant support when explicitly requested by owner; disclose only necessary information.
+- [ ] Owner explicitly approves each advertising suspension; complaint decisions alone cannot suspend listings.
+- [ ] Record evidence, business response, reason, owner identity and decision in audit history.
+- [ ] Test unauthorized suspension attempts and appeals before launch.
