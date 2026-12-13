@@ -35,7 +35,7 @@ jobs:
           assert all(r["lat"] == 51.5 and r["lon"] == 0.1 and r["name"].startswith("Synthetic test ") for r in rows)
           print("PASS: all nine categories, exclusion, coordinates and names")
           PY
-      - run: curl --fail --location --retry 2 --max-time 300 -o london.osm.pbf https://download.geofabrik.de/europe/united-kingdom/england/greater-london-latest.osm.pbf
+      - run: curl --fail --location --retry 2 --max-time 300 -o london.osm.pbf https://download.bbbike.org/osm/bbbike/London/London.osm.pbf
       - run: python scripts/extract_amenities.py london.osm.pbf amenities.json
       - run: |
           python - <<'PY'
