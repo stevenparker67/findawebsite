@@ -72,6 +72,7 @@ footer {
   padding: 20px;
   font-size: 13px;
 }
+.category-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.category-grid button{background:white;color:#183047;border:1px solid #ccd5df;margin:0;padding:12px 4px;min-height:78px;font-size:14px}.category-grid button[aria-pressed="true"]{border:2px solid #087d65;background:#e6f6ef}.category-grid span{display:block;font-size:24px;margin-bottom:5px}
 </style>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
 </head>
@@ -91,10 +92,11 @@ footer {
     <input id="keyword" placeholder="What are you looking for?">
     <input id="location" placeholder="Location (optional)">
     <button onclick="searchBusinesses()">Search businesses</button>
-    <button type="button" style="background:white;color:#183047;border:1px solid #ccd5df;" onclick="document.getElementById('keyword').value='';document.getElementById('location').value='';searchBusinesses();">Clear search</button>
+    <button type="button" style="background:white;color:#183047;border:1px solid #ccd5df;" onclick="document.getElementById('keyword').value='';document.getElementById('location').value='';selectCategory('');searchBusinesses();">Clear search</button>
   </div>
 </section>
 
+<section style="max-width:600px;margin:auto;padding:0 20px 20px;" aria-labelledby="category-heading"><h2 id="category-heading">Browse categories</h2><div class="category-grid"><button type="button" data-category="shopping|shop|gifts|retail" aria-pressed="false"><span aria-hidden="true">🛍️</span>Shopping</button><button type="button" data-category="plumb|electric|builder|roof|trade|decorat" aria-pressed="false"><span aria-hidden="true">🔧</span>Tradespeople</button><button type="button" data-category="motor|mechanic|tyre|breakdown|vehicle|battery" aria-pressed="false"><span aria-hidden="true">🚗</span>Motoring</button><button type="button" data-category="food|drink|bakery|restaurant|cafe|fruit|vegetable" aria-pressed="false"><span aria-hidden="true">🍴</span>Food &amp; Drink</button><button type="button" data-category="hair|beauty|barber|salon" aria-pressed="false"><span aria-hidden="true">✂️</span>Hair &amp; Beauty</button><button type="button" data-category="home|garden|furniture|kitchen|decor" aria-pressed="false"><span aria-hidden="true">🏡</span>Home &amp; Garden</button><button type="button" data-category="health|fitness|dentist|physio" aria-pressed="false"><span aria-hidden="true">➕</span>Health</button><button type="button" data-category="professional|account|legal|consult|solicitor" aria-pressed="false"><span aria-hidden="true">💼</span>Professional</button><button type="button" data-category="" aria-pressed="true"><span aria-hidden="true">▦</span>All categories</button></div></section>
 <section style="max-width:900px;margin:auto;padding:20px;" aria-labelledby="map-heading">
 <h2 id="map-heading">Explore the UK map</h2>
 <div id="business-map" style="height:360px;border-radius:12px;background:#e2e8f0;" aria-label="Map of public business premises"></div>
@@ -168,6 +170,16 @@ function updateMap(matches) {
   else map.setView([54.5,-3],5);
   document.getElementById("map-status").textContent = points.length ? points.length + " matching public business locations" : "Our map is growing! New businesses are added as our network grows across the UK. Check back regularly to discover more shops and services in your area.";
 }
+let selectedCategory = "";
+function selectCategory(value) {
+  selectedCategory = value;
+  document.querySelectorAll("[data-category]").forEach(button => button.setAttribute("aria-pressed", String(button.dataset.category === value)));
+}
+document.querySelectorAll("[data-category]").forEach(button => button.addEventListener("click", () => {
+  selectCategory(button.dataset.category);
+  document.getElementById("keyword").value = "";
+  searchBusinesses();
+}));
 async function searchBusinesses() {
   const keyword = document.getElementById("keyword").value.toLowerCase().trim();
   const location = document.getElementById("location").value.toLowerCase().trim();
@@ -184,6 +196,7 @@ const { data, error } = await db
 }))].filter(b =>
     (b.name + " " + b.description + " " + b.category)
     .toLowerCase().includes(keyword) &&
+    (!selectedCategory || selectedCategory.split("|").some(term => (b.category + " " + b.description + " " + b.name).toLowerCase().includes(term))) &&
     (b.location.toLowerCase().includes(location) ||
  b.location.toLowerCase() === "uk online")
   );
