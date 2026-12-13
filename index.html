@@ -90,8 +90,8 @@ footer {
   
 
   <div class="search">
-    <input id="keyword" placeholder="What are you looking for?">
-    <input id="location" placeholder="Location (optional)">
+    <input id="keyword" aria-label="What are you looking for?" placeholder="What are you looking for?">
+    <input id="location" aria-label="Town or location (optional)" placeholder="Location (optional)">
     <button type="button" id="use-location" style="background:white;color:#183047;border:1px solid #ccd5df;">Show distance from my location</button>
     <p id="distance-status" role="status"></p>
 <label for="nearby-radius" style="display:block;text-align:left;">Distance to public premises</label><select id="nearby-radius" disabled style="width:100%;padding:12px;"><option value="">Any distance</option><option value="5">Within 5 miles</option><option value="10">Within 10 miles</option><option value="25">Within 25 miles</option><option value="50">Within 50 miles</option></select><p style="font-size:13px;">Distance limits apply to public premises only. Mobile services are matched by declared towns; online businesses remain nationwide.</p>
@@ -280,7 +280,7 @@ matches.forEach(b => {
       if (["https:", "http:"].includes(url.protocol)) {
         const img = document.createElement("img");
         img.src = url.href;
-        img.alt = "Business image";
+        img.alt = b.name + " business image";
         img.style.cssText = "width:100%;max-height:220px;object-fit:contain;border-radius:12px;";
         img.onerror = () => img.remove();
         card.appendChild(img);
