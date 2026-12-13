@@ -88,7 +88,15 @@ a { color: #15803d; }
 <label>Business category</label>
 <input type="text" placeholder="e.g. Gifts, Plumbing" required>
 
-<label>Location</label>
+<label for="business-type">Business type</label>
+<select id="business-type" required style="width:100%;padding:12px;margin-top:8px;">
+<option value="">Choose business type</option>
+<option value="physical">Physical premises customers can visit</option>
+<option value="online">Online business</option>
+<option value="mobile">Mobile or home-based service</option>
+</select>
+<label>Location or service area</label>
+<p style="font-size:14px;">Enter your town or service area, or UK Online. Do not enter a private home address.</p>
 <input type="text" placeholder="e.g. Romford, Essex or UK Online" required>
 
 <label>Business description</label>
@@ -127,7 +135,8 @@ form.addEventListener("submit", async function(event) {
     website: fields[1].value.trim(),
     email: fields[2].value.trim(),
     category: fields[3].value.trim(),
-    location: fields[4].value.trim(),
+    location: document.getElementById("business-type").value === "online" ? "UK Online" : fields[4].value.trim(),
+    business_type: document.getElementById("business-type").value,
     description: form.querySelector("textarea").value.trim(),
 founding_requested: document.getElementById("plan").value === "founding"
   };
