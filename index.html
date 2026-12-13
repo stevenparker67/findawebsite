@@ -209,6 +209,7 @@ document.getElementById("load-amenities").addEventListener("click", async () => 
   amenityButton.disabled = true;
   try {
     let data;
+    const failures = [];
     for (const endpoint of ["https://overpass-api.de/api/interpreter", "https://overpass.kumi.systems/api/interpreter"]) {
       if (version !== amenityVersion) return;
       try {
@@ -219,10 +220,11 @@ document.getElementById("load-amenities").addEventListener("click", async () => 
         break;
       } catch (error) {
         data = undefined;
+        failures.push(error.name === "TimeoutError" || error.name === "AbortError" ? "timeout" : error instanceof TypeError ? "network or browser restriction" : String(error.message).slice(0,100));
         console.warn("Essential places provider unavailable", endpoint, error);
       }
     }
-    if (!data) throw Error("Providers unavailable");
+    if (!data) throw Error(failures.join("; ") || "Providers unavailable");
     if (version !== amenityVersion) return;
     let count = 0;
     for (const place of data.elements || []) {
@@ -246,8 +248,8 @@ document.getElementById("load-amenities").addEventListener("click", async () => 
       count++;
     }
     amenityStatus.textContent = count ? count+" essential places shown (OpenStreetMap; coverage may be incomplete)." : "No mapped places found in this area. Coverage may be incomplete.";
-  } catch {
-    if (version === amenityVersion) amenityStatus.textContent = "Essential places temporarily unavailable. Please try again later.";
+  } catch (error) {
+    if (version === amenityVersion) amenityStatus.textContent = "Essential places unavailable (" + error.message + "). Please try again later.";
   } finally {
     amenityButton.disabled = false;
   }
