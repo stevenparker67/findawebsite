@@ -222,7 +222,14 @@ const { data, error } = await db
   .from("businesses")
   .select("business_name, website, category, location, description, image_url, founding_business, business_type, map_latitude, map_longitude, public_phone, service_24_hours")
   .eq("approved", true);
-  if (error) console.error(error);
+  if (error) {
+    console.error(error);
+    updateMap([]);
+    document.getElementById("results").replaceChildren();
+    document.getElementById("result-count").textContent = "Businesses could not be loaded. Please try searching again.";
+    document.getElementById("map-status").textContent = "Business locations could not be loaded.";
+    return;
+  }
   const matches = (data || []).map(b => ({
   ...b,
   name: b.business_name,
