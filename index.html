@@ -96,7 +96,7 @@ footer {
   </div>
 </section>
 
-<section style="max-width:600px;margin:auto;padding:0 20px 20px;" aria-labelledby="category-heading"><h2 id="category-heading">Browse categories</h2><div class="category-grid"><button type="button" data-category="shopping|shop|gifts|retail" aria-pressed="false"><span aria-hidden="true">🛍️</span>Shopping</button><button type="button" data-category="plumb|electric|builder|roof|trade|decorat" aria-pressed="false"><span aria-hidden="true">🔧</span>Tradespeople</button><button type="button" data-category="motor|mechanic|tyre|breakdown|vehicle|battery" aria-pressed="false"><span aria-hidden="true">🚗</span>Motoring</button><button type="button" data-category="food|drink|bakery|restaurant|cafe|fruit|vegetable" aria-pressed="false"><span aria-hidden="true">🍴</span>Food &amp; Drink</button><button type="button" data-category="hair|beauty|barber|salon" aria-pressed="false"><span aria-hidden="true">✂️</span>Hair &amp; Beauty</button><button type="button" data-category="home|garden|furniture|kitchen|decor" aria-pressed="false"><span aria-hidden="true">🏡</span>Home &amp; Garden</button><button type="button" data-category="health|fitness|dentist|physio" aria-pressed="false"><span aria-hidden="true">➕</span>Health</button><button type="button" data-category="professional|account|legal|consult|solicitor" aria-pressed="false"><span aria-hidden="true">💼</span>Professional</button><button type="button" data-category="" aria-pressed="true"><span aria-hidden="true">▦</span>All categories</button></div></section>
+<section style="max-width:600px;margin:auto;padding:0 20px 20px;" aria-labelledby="category-heading"><h2 id="category-heading">Browse categories</h2><div class="category-grid"><button type="button" data-category="shopping|shop|gifts|retail" aria-pressed="false"><span aria-hidden="true">🛍️</span>Shopping</button><button type="button" data-category="plumb|electric|builder|roof|trade|decorat" aria-pressed="false"><span aria-hidden="true">🔧</span>Tradespeople</button><button type="button" data-category="motor|mechanic|tyre|breakdown|vehicle|battery" aria-pressed="false"><span aria-hidden="true">🚗</span>Motoring</button><button type="button" data-category="food|drink|bakery|restaurant|cafe|fruit|vegetable" aria-pressed="false"><span aria-hidden="true">🍴</span>Food &amp; Drink</button><button type="button" data-category="hair|beauty|barber|salon" aria-pressed="false"><span aria-hidden="true">✂️</span>Hair &amp; Beauty</button><button type="button" data-category="home|garden|furniture|kitchen|decor" aria-pressed="false"><span aria-hidden="true">🏡</span>Home &amp; Garden</button><button type="button" data-category="health|fitness|dentist|physio" aria-pressed="false"><span aria-hidden="true">➕</span>Health</button><button type="button" data-category="professional|account|legal|consult|solicitor" aria-pressed="false"><span aria-hidden="true">💼</span>Professional</button><button type="button" data-category="" aria-pressed="true"><span aria-hidden="true">▦</span>All categories</button></div><div id="motoring-options" hidden style="margin-top:16px;"><h3>Motoring &amp; Breakdown Services</h3><div class="category-grid"><button type="button" data-motoring="mobile mechanic" aria-pressed="false">Mobile mechanics</button><button type="button" data-motoring="mobile tyre" aria-pressed="false">Mobile tyre fitting</button><button type="button" data-motoring="breakdown|recovery" aria-pressed="false">Breakdown recovery</button><button type="button" data-motoring="battery" aria-pressed="false">Battery replacement</button><button type="button" data-motoring="vehicle transport" aria-pressed="false">Vehicle transportation</button><button type="button" data-motoring="" aria-pressed="true">All motoring</button></div></div></section>
 <section style="max-width:900px;margin:auto;padding:20px;" aria-labelledby="map-heading">
 <h2 id="map-heading">Explore the UK map</h2>
 <div id="business-map" style="height:360px;border-radius:12px;background:#e2e8f0;" aria-label="Map of public business premises"></div>
@@ -171,13 +171,22 @@ function updateMap(matches) {
   document.getElementById("map-status").textContent = points.length ? points.length + " matching public business locations" : "Our map is growing! New businesses are added as our network grows across the UK. Check back regularly to discover more shops and services in your area.";
 }
 let selectedCategory = "";
+let selectedMotoring = "";
 function selectCategory(value) {
   selectedCategory = value;
+  selectedMotoring = "";
+  document.getElementById("motoring-options").hidden = !value.startsWith("motor|");
+  document.querySelectorAll("[data-motoring]").forEach(b => b.setAttribute("aria-pressed", String(!b.dataset.motoring)));
   document.querySelectorAll("[data-category]").forEach(button => button.setAttribute("aria-pressed", String(button.dataset.category === value)));
 }
 document.querySelectorAll("[data-category]").forEach(button => button.addEventListener("click", () => {
   selectCategory(button.dataset.category);
   document.getElementById("keyword").value = "";
+  searchBusinesses();
+}));
+document.querySelectorAll("[data-motoring]").forEach(button => button.addEventListener("click", () => {
+  selectedMotoring = button.dataset.motoring;
+  document.querySelectorAll("[data-motoring]").forEach(b => b.setAttribute("aria-pressed", String(b === button)));
   searchBusinesses();
 }));
 async function searchBusinesses() {
@@ -197,6 +206,7 @@ const { data, error } = await db
     (b.name + " " + b.description + " " + b.category)
     .toLowerCase().includes(keyword) &&
     (!selectedCategory || selectedCategory.split("|").some(term => (b.category + " " + b.description + " " + b.name).toLowerCase().includes(term))) &&
+    (!selectedMotoring || selectedMotoring.split("|").some(term => (b.category + " " + b.description + " " + b.name).toLowerCase().includes(term))) &&
     (b.location.toLowerCase().includes(location) ||
  b.location.toLowerCase() === "uk online")
   );
