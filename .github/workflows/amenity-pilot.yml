@@ -16,6 +16,25 @@ jobs:
         with:
           python-version: '3.12'
       - run: pip install osmium
+      - name: Independent synthetic extraction test
+        run: |
+          python - <<'PY'
+          import xml.etree.ElementTree as E
+          import subprocess, json
+          root = E.Element("osm", version="0.6")
+          categories = ["police","hospital","doctors","pharmacy","toilets","parking","library","atm","station","cafe"]
+          for i, category in enumerate(categories, 1):
+              node = E.SubElement(root, "node", id=str(i), lat="51.5", lon="0.1", version="1")
+              E.SubElement(node, "tag", k="railway" if category == "station" else "amenity", v=category)
+              E.SubElement(node, "tag", k="name", v="Synthetic test "+category)
+          E.ElementTree(root).write("synthetic.osm", encoding="utf-8", xml_declaration=True)
+          subprocess.run(["python","scripts/extract_amenities.py","synthetic.osm","synthetic.json"], check=True)
+          rows = json.load(open("synthetic.json"))["places"]
+          assert len(rows) == 9
+          assert {r["category"] for r in rows} == set(categories[:-1])
+          assert all(r["lat"] == 51.5 and r["lon"] == 0.1 and r["name"].startswith("Synthetic test ") for r in rows)
+          print("PASS: all nine categories, exclusion, coordinates and names")
+          PY
       - run: curl --fail --location --retry 2 --max-time 300 -o london.osm.pbf https://download.geofabrik.de/europe/united-kingdom/england/greater-london-latest.osm.pbf
       - run: python scripts/extract_amenities.py london.osm.pbf amenities.json
       - run: |
