@@ -5,7 +5,7 @@ on:
     paths:
       - '.github/workflows/amenity-pilot.yml'
 permissions:
-  contents: read
+  contents: write
 jobs:
   extract:
     runs-on: ubuntu-latest
@@ -68,6 +68,23 @@ jobs:
           print(collections.Counter(r["osm_type"] for r in rows))
           print("Bytes:", p.stat().st_size)
           PY
+      - name: Publish validated improved dataset
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          d=json.loads(Path("amenities.json").read_text())
+          assert len(d["places"]) >= 33787
+          assert sum(r["category"]=="pharmacy" for r in d["places"]) >= 1506
+          PY
+          cp amenities.json data/london-amenities.json
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/london-amenities.json
+          if ! git diff --cached --quiet; then
+            git commit -m "Publish validated expanded London amenity dataset"
+            git push origin HEAD:main
+          fi
       - uses: actions/upload-artifact@v4
         with:
           name: london-amenities-pilot
