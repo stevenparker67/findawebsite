@@ -1,0 +1,36 @@
+name: Amenity extraction pilot
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/amenity-pilot.yml'
+permissions:
+  contents: read
+jobs:
+  extract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install osmium
+      - run: curl --fail --location --retry 2 --max-time 300 -o london.osm.pbf https://download.geofabrik.de/europe/great-britain/england/greater-london-latest.osm.pbf
+      - run: python scripts/extract_amenities.py london.osm.pbf amenities.json
+      - run: |
+          python - <<'PY'
+          import json, collections, pathlib
+          p = pathlib.Path("amenities.json")
+          d = json.loads(p.read_text())
+          rows = d["places"]
+          assert rows and p.stat().st_size < 25 * 1024 * 1024
+          assert all(-90 <= r["lat"] <= 90 and -180 <= r["lon"] <= 180 for r in rows)
+          print(collections.Counter(r["category"] for r in rows))
+          print("Bytes:", p.stat().st_size)
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: london-amenities-pilot
+          path: amenities.json
+          retention-days: 3
