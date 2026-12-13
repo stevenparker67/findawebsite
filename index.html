@@ -221,7 +221,8 @@ async function searchBusinesses() {
 
   const radius = Number(document.getElementById("nearby-radius").value);
   const only24 = document.getElementById("only-24").checked;
-  const keyword = document.getElementById("keyword").value.toLowerCase().trim();
+  const normalizeSearch = value => String(value || "").toLowerCase().replace(/[-–—]/g, " ").replace(/\s+/g, " ").trim();
+  const keyword = normalizeSearch(document.getElementById("keyword").value);
   const location = document.getElementById("location").value.toLowerCase().trim();
 const { data, error } = await db
   .from("businesses")
@@ -245,8 +246,7 @@ const { data, error } = await db
 })).filter(b =>
     (!radius || !visitorPosition || b.business_type !== "physical" || (Number.isFinite(b.map_latitude) && Number.isFinite(b.map_longitude) && distanceMiles(b.map_latitude,b.map_longitude) <= radius)) &&
     (!only24 || b.service_24_hours === true) &&
-    (b.name + " " + b.description + " " + b.category)
-    .toLowerCase().includes(keyword) &&
+    normalizeSearch(b.name + " " + b.description + " " + b.category).includes(keyword) &&
     (!selectedCategory || selectedCategory.split("|").some(term => (b.category + " " + b.description + " " + b.name).toLowerCase().includes(term))) &&
     (!selectedShopping || selectedShopping.split("|").some(term => (b.category + " " + b.description).toLowerCase().includes(term))) &&
     (!selectedMotoring || selectedMotoring.split("|").some(term => (b.category + " " + b.description + " " + b.name).toLowerCase().includes(term))) &&
