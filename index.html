@@ -217,6 +217,7 @@ let searchVersion = 0;
 async function searchBusinesses() {
   const currentSearch = ++searchVersion;
   document.getElementById("result-count").textContent = "Searching businesses…";
+  document.getElementById("results").setAttribute("aria-busy", "true");
 
   const radius = Number(document.getElementById("nearby-radius").value);
   const only24 = document.getElementById("only-24").checked;
@@ -227,6 +228,7 @@ const { data, error } = await db
   .select("business_name, website, category, location, description, image_url, founding_business, business_type, map_latitude, map_longitude, public_phone, service_24_hours")
   .eq("approved", true);
   if (currentSearch !== searchVersion) return;
+  document.getElementById("results").setAttribute("aria-busy", "false");
   if (error) {
     console.error(error);
     updateMap([]);
