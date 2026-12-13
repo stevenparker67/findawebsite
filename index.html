@@ -230,8 +230,7 @@ const { data, error } = await db
     (!selectedCategory || selectedCategory.split("|").some(term => (b.category + " " + b.description + " " + b.name).toLowerCase().includes(term))) &&
     (!selectedShopping || selectedShopping.split("|").some(term => (b.category + " " + b.description).toLowerCase().includes(term))) &&
     (!selectedMotoring || selectedMotoring.split("|").some(term => (b.category + " " + b.description + " " + b.name).toLowerCase().includes(term))) &&
-    (b.location.toLowerCase().includes(location) ||
- b.location.toLowerCase() === "uk online")
+    (!location || b.business_type === "online" || b.location.toLowerCase() === "uk online" || (b.business_type === "mobile" ? b.location.toLowerCase().split(/[,;\n]+/).some(area => area.trim() === location) : b.location.toLowerCase().includes(location)))
   );
 
   updateMap(matches);
@@ -323,7 +322,7 @@ if (b.founding_business === true) {
   }
   if (b.business_type === "mobile") {
     const area = document.createElement("p");
-    area.textContent = "Mobile service — confirm coverage with the business.";
+    area.textContent = "Mobile service — coverage: " + b.location + ". Confirm availability with the business.";
     card.appendChild(area);
   }
   if (b.service_24_hours === true) {
