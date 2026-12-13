@@ -102,6 +102,10 @@ a { color: #15803d; }
 <label>Business description</label>
 <textarea rows="5" maxlength="500" required></textarea>
 
+<label for="public-phone">Public business telephone (optional)</label>
+<input id="public-phone" type="tel" pattern="[+0-9][0-9 ()\-]{6,24}" maxlength="25" placeholder="Business telephone number">
+<p style="font-size:14px;">Only enter a number you agree to publish for customer calls.</p>
+<label><input id="service-24" type="checkbox" style="width:auto;"> Available 24 hours, every day</label>
 <label>Business advertising picture</label>
 <input type="file" accept="image/*">
 <label for="plan">Choose your subscription</label>
@@ -137,6 +141,8 @@ form.addEventListener("submit", async function(event) {
     category: fields[3].value.trim(),
     location: document.getElementById("business-type").value === "online" ? "UK Online" : fields[4].value.trim(),
     business_type: document.getElementById("business-type").value,
+    public_phone: document.getElementById("public-phone").value.trim() || null,
+    service_24_hours: document.getElementById("service-24").checked,
     description: form.querySelector("textarea").value.trim(),
 founding_requested: document.getElementById("plan").value === "founding"
   };
