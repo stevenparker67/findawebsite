@@ -280,6 +280,23 @@ if (b.founding_business === true) {
     }
   } catch {}
 
+  if (b.business_type === "physical" && Number.isFinite(b.map_latitude) && Number.isFinite(b.map_longitude)) {
+    const directions = document.createElement("a");
+    const destination = new URL("https://www.google.com/maps/dir/");
+    destination.searchParams.set("api", "1");
+    destination.searchParams.set("destination", b.map_latitude + "," + b.map_longitude);
+    directions.href = destination.href;
+    directions.target = "_blank";
+    directions.rel = "noopener noreferrer";
+    directions.textContent = "Get directions";
+    directions.style.cssText = "display:block;margin-top:12px;";
+    card.appendChild(directions);
+  }
+  if (b.business_type === "mobile") {
+    const area = document.createElement("p");
+    area.textContent = "Mobile service — confirm coverage with the business.";
+    card.appendChild(area);
+  }
   if (b.service_24_hours === true) {
     const hours = document.createElement("p");
     hours.textContent = "24-hour service (business declared)";
