@@ -138,7 +138,8 @@ const businesses = [
   {
     name: "Vivello",image: "new-vivello-home-picture.png",
     description: "Home accessories, lifestyle products and gifts.",
-    category: "home shopping gifts kitchen decor",
+    category: "Shopping | Home & Gifts | Home & Garden | Home Accessories | Kitchen Decor",
+    business_type: "online",
     location: "UK online",
     website: "https://vivelloshop.co.uk"
   }
@@ -190,6 +191,7 @@ document.getElementById("use-location").addEventListener("click", () => {
   }, () => { status.textContent = "Location unavailable. You can still search by town."; }, {timeout:10000,maximumAge:60000});
 });
 let selectedCategory = "";
+let hasSearched = false;
 let selectedMotoring = "";
 function selectCategory(value) {
   selectedCategory = value;
@@ -209,6 +211,7 @@ document.querySelectorAll("[data-motoring]").forEach(button => button.addEventLi
   searchBusinesses();
 }));
 async function searchBusinesses() {
+  hasSearched = true;
   const only24 = document.getElementById("only-24").checked;
   const keyword = document.getElementById("keyword").value.toLowerCase().trim();
   const location = document.getElementById("location").value.toLowerCase().trim();
@@ -273,6 +276,10 @@ matches.forEach(b => {
   title.textContent = b.name;
   card.appendChild(title);
 
+  const categoryLabel = document.createElement("p");
+  categoryLabel.textContent = b.category;
+  categoryLabel.style.cssText = "font-size:13px;color:#526477;";
+  card.appendChild(categoryLabel);
   const desc = document.createElement("p");
   desc.textContent = b.description;
   card.appendChild(desc);
@@ -345,7 +352,7 @@ for (const id of ["keyword", "location"]) {
   });
 }
 
-searchBusinesses();
+document.getElementById("result-count").textContent = "Choose a category or search to discover businesses.";
 </script>
 <footer style="background:#102c42;color:white;text-align:center;padding:25px;">
   <p>Contact us</p>
