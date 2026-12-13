@@ -212,7 +212,9 @@ document.querySelectorAll("[data-shopping]").forEach(button => button.addEventLi
   document.querySelectorAll("[data-shopping]").forEach(b => b.setAttribute("aria-pressed", String(b === button)));
   searchBusinesses();
 }));
+let searchVersion = 0;
 async function searchBusinesses() {
+  const currentSearch = ++searchVersion;
 
   const radius = Number(document.getElementById("nearby-radius").value);
   const only24 = document.getElementById("only-24").checked;
@@ -222,6 +224,7 @@ const { data, error } = await db
   .from("businesses")
   .select("business_name, website, category, location, description, image_url, founding_business, business_type, map_latitude, map_longitude, public_phone, service_24_hours")
   .eq("approved", true);
+  if (currentSearch !== searchVersion) return;
   if (error) {
     console.error(error);
     updateMap([]);
