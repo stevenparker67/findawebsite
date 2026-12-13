@@ -73,6 +73,7 @@ footer {
   font-size: 13px;
 }
 </style>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
 </head>
 <body>
 
@@ -94,6 +95,13 @@ footer {
   </div>
 </section>
 
+<section style="max-width:900px;margin:auto;padding:20px;" aria-labelledby="map-heading">
+<h2 id="map-heading">Explore the UK map</h2>
+<div id="business-map" style="height:360px;border-radius:12px;background:#e2e8f0;" aria-label="Map of public business premises"></div>
+<p id="map-status" role="status">Our map is growing! New businesses are added as our network grows across the UK. Check back regularly to discover more shops and services in your area.</p>
+<p>Online and mobile businesses appear in search results rather than as premises pins.</p>
+<a href="register.html">Register your business</a>
+</section>
 <section class="results">
   <h2>Explore businesses</h2>
   <p id="result-count" role="status" style="color:#526477;"></p>
@@ -118,6 +126,7 @@ footer {
   <p>Independent UK business discovery platform.</p>
   <p>Development preview</p>
 </footer>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 const businesses = [
@@ -133,12 +142,38 @@ const db = supabase.createClient(
   "https://ogjavfzcfihsmghxchxi.supabase.co",
   "sb_publishable_95QFqDHmEn2tDFscVXnIUA_vk2GzmaA"
 );
+let map, pins;
+if (window.L) {
+  map = L.map("business-map").setView([54.5, -3], 5);
+  L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {maxZoom:19, attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'}).addTo(map);
+  pins = L.layerGroup().addTo(map);
+} else {
+  document.getElementById("map-status").textContent = "Map unavailable. You can still search businesses below.";
+}
+function updateMap(matches) {
+  if (!pins) return;
+  pins.clearLayers();
+  const points = [];
+  for (const b of matches) {
+    if (b.business_type !== "physical" || !Number.isFinite(b.map_latitude) || !Number.isFinite(b.map_longitude)) continue;
+    const point = [b.map_latitude, b.map_longitude];
+    const popup = document.createElement("div");
+    const name = document.createElement("strong");
+    name.textContent = b.name;
+    popup.appendChild(name);
+    L.marker(point).bindPopup(popup).addTo(pins);
+    points.push(point);
+  }
+  if (points.length) map.fitBounds(points, {padding:[30,30],maxZoom:13});
+  else map.setView([54.5,-3],5);
+  document.getElementById("map-status").textContent = points.length ? points.length + " matching public business locations" : "Our map is growing! New businesses are added as our network grows across the UK. Check back regularly to discover more shops and services in your area.";
+}
 async function searchBusinesses() {
   const keyword = document.getElementById("keyword").value.toLowerCase().trim();
   const location = document.getElementById("location").value.toLowerCase().trim();
 const { data, error } = await db
   .from("businesses")
-  .select("business_name, website, category, location, description, image_url, founding_business")
+  .select("business_name, website, category, location, description, image_url, founding_business, business_type, map_latitude, map_longitude")
   .eq("approved", true);
   if (error) console.error(error);
   const matches = [...businesses, ...(data || []).map(b => ({
@@ -153,6 +188,7 @@ const { data, error } = await db
  b.location.toLowerCase() === "uk online")
   );
 
+  updateMap(matches);
   const results = document.getElementById("results");
 results.replaceChildren();
   document.getElementById("result-count").textContent = matches.length + (matches.length === 1 ? " matching business" : " matching businesses") + (error ? " (some listings could not be loaded)" : "");
