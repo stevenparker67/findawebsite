@@ -212,7 +212,19 @@ document.getElementById("load-amenities").addEventListener("click", async () => 
       const lat = place.lat ?? place.center?.lat, lon = place.lon ?? place.center?.lon;
       if (!Number.isFinite(lat) || !Number.isFinite(lon)) continue;
       const label = document.createElement("div");
-      label.textContent = place.tags?.name || amenityType.options[amenityType.selectedIndex].text;
+      const name = document.createElement("strong");
+      name.textContent = place.tags?.name || amenityType.options[amenityType.selectedIndex].text;
+      label.appendChild(name);
+      const directions = document.createElement("a");
+      const url = new URL("https://www.google.com/maps/dir/");
+      url.searchParams.set("api", "1");
+      url.searchParams.set("destination", lat + "," + lon);
+      directions.href = url.href;
+      directions.target = "_blank";
+      directions.rel = "noopener noreferrer";
+      directions.textContent = "Get directions";
+      directions.style.display = "block";
+      label.appendChild(directions);
       L.circleMarker([lat,lon],{radius:7,color:"#1d4ed8",fillOpacity:0.8}).bindPopup(label).addTo(amenityLayer);
       count++;
     }
