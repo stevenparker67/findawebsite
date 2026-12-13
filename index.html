@@ -99,7 +99,7 @@ footer {
   </div>
 </section>
 
-<section style="max-width:600px;margin:auto;padding:0 20px 20px;" aria-labelledby="category-heading"><h2 id="category-heading">Browse categories</h2><div class="category-grid"><button type="button" data-category="shopping|shop|gifts|retail" aria-pressed="false"><span aria-hidden="true">🛍️</span>Shopping</button><button type="button" data-category="plumb|electric|builder|roof|trade|decorat" aria-pressed="false"><span aria-hidden="true">🔧</span>Tradespeople</button><button type="button" data-category="motor|mechanic|tyre|breakdown|vehicle|battery" aria-pressed="false"><span aria-hidden="true">🚗</span>Motoring</button><button type="button" data-category="food|drink|bakery|restaurant|cafe|fruit|vegetable" aria-pressed="false"><span aria-hidden="true">🍴</span>Food &amp; Drink</button><button type="button" data-category="hair|beauty|barber|salon" aria-pressed="false"><span aria-hidden="true">✂️</span>Hair &amp; Beauty</button><button type="button" data-category="home|garden|furniture|kitchen|decor" aria-pressed="false"><span aria-hidden="true">🏡</span>Home &amp; Garden</button><button type="button" data-category="health|fitness|dentist|physio" aria-pressed="false"><span aria-hidden="true">➕</span>Health</button><button type="button" data-category="professional|account|legal|consult|solicitor" aria-pressed="false"><span aria-hidden="true">💼</span>Professional</button><button type="button" data-category="" aria-pressed="true"><span aria-hidden="true">▦</span>All categories</button></div><div id="motoring-options" hidden style="margin-top:16px;"><h3>Motoring &amp; Breakdown Services</h3><div class="category-grid"><button type="button" data-motoring="mobile mechanic" aria-pressed="false">Mobile mechanics</button><button type="button" data-motoring="mobile tyre" aria-pressed="false">Mobile tyre fitting</button><button type="button" data-motoring="breakdown|recovery" aria-pressed="false">Breakdown recovery</button><button type="button" data-motoring="battery" aria-pressed="false">Battery replacement</button><button type="button" data-motoring="vehicle transport" aria-pressed="false">Vehicle transportation</button><button type="button" data-motoring="" aria-pressed="true">All motoring</button></div></div></section>
+<section style="max-width:600px;margin:auto;padding:0 20px 20px;" aria-labelledby="category-heading"><h2 id="category-heading">Browse categories</h2><div class="category-grid"><button type="button" data-category="shopping|shop|gifts|retail" aria-pressed="false"><span aria-hidden="true">🛍️</span>Shopping</button><button type="button" data-category="plumb|electric|builder|roof|trade|decorat" aria-pressed="false"><span aria-hidden="true">🔧</span>Tradespeople</button><button type="button" data-category="motor|mechanic|tyre|breakdown|vehicle|battery" aria-pressed="false"><span aria-hidden="true">🚗</span>Motoring</button><button type="button" data-category="food|drink|bakery|restaurant|cafe|fruit|vegetable" aria-pressed="false"><span aria-hidden="true">🍴</span>Food &amp; Drink</button><button type="button" data-category="hair|beauty|barber|salon" aria-pressed="false"><span aria-hidden="true">✂️</span>Hair &amp; Beauty</button><button type="button" data-category="home|garden|furniture|kitchen|decor" aria-pressed="false"><span aria-hidden="true">🏡</span>Home &amp; Garden</button><button type="button" data-category="health|fitness|dentist|physio" aria-pressed="false"><span aria-hidden="true">➕</span>Health</button><button type="button" data-category="professional|account|legal|consult|solicitor" aria-pressed="false"><span aria-hidden="true">💼</span>Professional</button><button type="button" data-category="" aria-pressed="true"><span aria-hidden="true">▦</span>All categories</button></div><div id="shopping-options" hidden style="margin-top:16px;"><h3>Shopping categories</h3><div class="category-grid"><button type="button" data-shopping="home & gifts|gifts|home accessories" aria-pressed="false">Home &amp; Gifts</button><button type="button" data-shopping="clothing|fashion|shoes" aria-pressed="false">Fashion</button><button type="button" data-shopping="electronics|computers" aria-pressed="false">Electronics</button><button type="button" data-shopping="" aria-pressed="true">All shopping</button></div></div><div id="motoring-options" hidden style="margin-top:16px;"><h3>Motoring &amp; Breakdown Services</h3><div class="category-grid"><button type="button" data-motoring="mobile mechanic" aria-pressed="false">Mobile mechanics</button><button type="button" data-motoring="mobile tyre" aria-pressed="false">Mobile tyre fitting</button><button type="button" data-motoring="breakdown|recovery" aria-pressed="false">Breakdown recovery</button><button type="button" data-motoring="battery" aria-pressed="false">Battery replacement</button><button type="button" data-motoring="vehicle transport" aria-pressed="false">Vehicle transportation</button><button type="button" data-motoring="" aria-pressed="true">All motoring</button></div></div></section>
 <section style="max-width:900px;margin:auto;padding:20px;" aria-labelledby="map-heading">
 <h2 id="map-heading">Explore the UK map</h2>
 <div id="business-map" style="height:360px;border-radius:12px;background:#e2e8f0;" aria-label="Map of public business premises"></div>
@@ -191,11 +191,14 @@ document.getElementById("use-location").addEventListener("click", () => {
   }, () => { status.textContent = "Location unavailable. You can still search by town."; }, {timeout:10000,maximumAge:60000});
 });
 let selectedCategory = "";
-let hasSearched = false;
+let selectedShopping = "";
 let selectedMotoring = "";
 function selectCategory(value) {
   selectedCategory = value;
   selectedMotoring = "";
+  selectedShopping = "";
+  document.getElementById("shopping-options").hidden = !value.startsWith("shopping|");
+  document.querySelectorAll("[data-shopping]").forEach(b => b.setAttribute("aria-pressed", String(!b.dataset.shopping)));
   document.getElementById("motoring-options").hidden = !value.startsWith("motor|");
   document.querySelectorAll("[data-motoring]").forEach(b => b.setAttribute("aria-pressed", String(!b.dataset.motoring)));
   document.querySelectorAll("[data-category]").forEach(button => button.setAttribute("aria-pressed", String(button.dataset.category === value)));
@@ -210,8 +213,13 @@ document.querySelectorAll("[data-motoring]").forEach(button => button.addEventLi
   document.querySelectorAll("[data-motoring]").forEach(b => b.setAttribute("aria-pressed", String(b === button)));
   searchBusinesses();
 }));
+document.querySelectorAll("[data-shopping]").forEach(button => button.addEventListener("click", () => {
+  selectedShopping = button.dataset.shopping;
+  document.querySelectorAll("[data-shopping]").forEach(b => b.setAttribute("aria-pressed", String(b === button)));
+  searchBusinesses();
+}));
 async function searchBusinesses() {
-  hasSearched = true;
+
   const only24 = document.getElementById("only-24").checked;
   const keyword = document.getElementById("keyword").value.toLowerCase().trim();
   const location = document.getElementById("location").value.toLowerCase().trim();
@@ -230,6 +238,7 @@ const { data, error } = await db
     (b.name + " " + b.description + " " + b.category)
     .toLowerCase().includes(keyword) &&
     (!selectedCategory || selectedCategory.split("|").some(term => (b.category + " " + b.description + " " + b.name).toLowerCase().includes(term))) &&
+    (!selectedShopping || selectedShopping.split("|").some(term => (b.category + " " + b.description).toLowerCase().includes(term))) &&
     (!selectedMotoring || selectedMotoring.split("|").some(term => (b.category + " " + b.description + " " + b.name).toLowerCase().includes(term))) &&
     (b.location.toLowerCase().includes(location) ||
  b.location.toLowerCase() === "uk online")
