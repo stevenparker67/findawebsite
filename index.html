@@ -102,6 +102,11 @@ footer {
 </section>
 
 <section style="max-width:600px;margin:auto;padding:0 20px 20px;" aria-labelledby="category-heading"><h2 id="category-heading">Browse categories</h2><div class="category-grid"><button type="button" data-category="shopping|shop|gifts|retail" aria-pressed="false"><span aria-hidden="true">🛍️</span>Shopping</button><button type="button" data-category="plumb|electric|builder|roof|trade|decorat" aria-pressed="false"><span aria-hidden="true">🔧</span>Tradespeople</button><button type="button" data-category="motor|mechanic|tyre|breakdown|vehicle|battery" aria-pressed="false"><span aria-hidden="true">🚗</span>Motoring</button><button type="button" data-category="food|drink|bakery|restaurant|cafe|fruit|vegetable" aria-pressed="false"><span aria-hidden="true">🍴</span>Food &amp; Drink</button><button type="button" data-category="hair|beauty|barber|salon" aria-pressed="false"><span aria-hidden="true">✂️</span>Hair &amp; Beauty</button><button type="button" data-category="home|garden|furniture|kitchen|decor" aria-pressed="false"><span aria-hidden="true">🏡</span>Home &amp; Garden</button><button type="button" data-category="health|fitness|dentist|physio" aria-pressed="false"><span aria-hidden="true">➕</span>Health</button><button type="button" data-category="professional|account|legal|consult|solicitor|finance|budgeting" aria-pressed="false"><span aria-hidden="true">💼</span>Professional &amp; Finance</button><button type="button" data-category="" aria-pressed="true"><span aria-hidden="true">▦</span>All categories</button></div><div id="shopping-options" hidden style="margin-top:16px;"><h3>Shopping categories</h3><div class="category-grid"><button type="button" data-shopping="home & gifts|gifts|home accessories" aria-pressed="false">Home &amp; Gifts</button><button type="button" data-shopping="clothing|fashion|shoes" aria-pressed="false">Fashion</button><button type="button" data-shopping="electronics|computers" aria-pressed="false">Electronics</button><button type="button" data-shopping="" aria-pressed="true">All shopping</button></div></div><div id="motoring-options" hidden style="margin-top:16px;"><h3>Motoring &amp; Breakdown Services</h3><div class="category-grid"><button type="button" data-motoring="mobile mechanic|mobile vehicle repair|mobile car repair" aria-pressed="false">Mobile mechanics</button><button type="button" data-motoring="mobile tyre|mobile tire" aria-pressed="false">Mobile tyre fitting</button><button type="button" data-motoring="breakdown|recovery" aria-pressed="false">Breakdown recovery</button><button type="button" data-motoring="battery" aria-pressed="false">Battery replacement</button><button type="button" data-motoring="vehicle transport" aria-pressed="false">Vehicle transportation</button><button type="button" data-motoring="" aria-pressed="true">All motoring</button></div></div></section>
+<section class="results">
+  <h2>Explore businesses</h2>
+  <p id="result-count" role="status" style="color:#526477;"></p>
+  <div id="results"></div>
+</section>
 <section style="max-width:900px;margin:auto;padding:20px;" aria-labelledby="map-heading">
 <h2 id="map-heading">Explore the UK map</h2>
 <details open style="margin-bottom:12px;"><summary style="cursor:pointer;background:#102b46;color:white;padding:14px;border-radius:10px;font-weight:bold;">Essential places — show or hide options</summary><p>Explore essential places in our London pilot. Coverage is incomplete and includes mapped points and areas. Check availability and opening hours independently. Data: BBBike London / &copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a>, <a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener noreferrer">ODbL</a>. <a href="data/london-amenities.json">Download source dataset</a>.</p><label for="amenity-type">Choose essential places</label><select id="amenity-type" style="width:100%;padding:12px;"><option value="">Hide essential places</option><option value="police">Police stations</option><option value="hospital">Hospitals</option><option value="doctors">GP surgeries</option><option value="pharmacy">Pharmacies</option><option value="station">Railway stations</option><option value="toilets">Public toilets</option><option value="parking">Public car parks</option><option value="library">Libraries</option><option value="atm">Cash machines</option></select><button type="button" id="amenity-near-me">Centre map on my location</button><button type="button" id="load-amenities">Find essential places in this map area</button><p id="amenity-status" role="status">Zoom into a town to search.</p></details>
@@ -110,11 +115,7 @@ footer {
 <p>Online and mobile businesses appear in search results rather than as premises pins.</p>
 <a href="register.html">Register your business</a>
 </section>
-<section class="results">
-  <h2>Explore businesses</h2>
-  <p id="result-count" role="status" style="color:#526477;"></p>
-  <div id="results"></div>
-</section>
+
 
 <section aria-labelledby="network-heading" style="max-width:600px;margin:0 auto 24px;padding:20px;text-align:center;">
   <h2 id="network-heading">Our business network is growing!</h2>
@@ -147,7 +148,7 @@ if (window.L) {
   L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {maxZoom:19, attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'}).addTo(map);
   pins = L.layerGroup().addTo(map);
 } else {
-  document.getElementById("map-status").textContent = "Map unavailable. You can still search businesses below.";
+  document.getElementById("map-status").textContent = "Map unavailable. You can still search businesses above.";
 }
 function updateMap(matches) {
   if (!pins) return;
