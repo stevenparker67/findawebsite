@@ -15,7 +15,7 @@ jobs:
   build:
     if: github.ref == 'refs/heads/uk-map-coverage'
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 240
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -26,9 +26,38 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y osmium-tool
           pip install 'osmium>=4,<5' 'shapely>=2,<3'
+      - name: Check source syntax before downloading
+        run: |
+          python -m py_compile scripts/extract_amenities.py scripts/tile_uk_amenities.py
+          python - <<'PY'
+          import pathlib,re
+          html=pathlib.Path('index.html').read_text()
+          inline=re.findall(r'<script(?:\s[^>]*)?>(.*?)</script>',html,re.S)
+          pathlib.Path('/tmp/map-inline.js').write_text('\n'.join(s for s in inline if s.strip() and not s.lstrip().startswith('{')))
+          PY
+          node --check /tmp/map-inline.js
       - name: Download UK extract and retain essential features
         run: |
-          curl --fail --location --retry 2 --max-time 900 -o uk.osm.pbf https://download.geofabrik.de/europe/united-kingdom-latest.osm.pbf
+          url=https://download.geofabrik.de/europe/united-kingdom-latest.osm.pbf
+          curl -fsSL --retry 2 --connect-timeout 30 --max-time 120 "$url.md5" -o uk.md5
+          expected=$(awk 'NR==1 {print $1}' uk.md5)
+          [[ "$expected" =~ ^[0-9a-fA-F]{32}$ ]]
+          # Keep downloaded bytes on transient connection failures instead of restarting 2+ GB.
+          deadline=$((SECONDS + 12600))
+          complete=0
+          for attempt in 1 2 3 4; do
+            remaining=$((deadline - SECONDS))
+            if (( remaining <= 0 )); then break; fi
+            echo "Download attempt $attempt; already retained $(stat -c %s uk.osm.pbf 2>/dev/null || echo 0) bytes"
+            if curl --fail --location --connect-timeout 30 --speed-limit 1024 --speed-time 180 --max-time "$remaining" --continue-at - --output uk.osm.pbf "$url"; then
+              complete=1
+              break
+            fi
+            sleep 10
+          done
+          if (( complete != 1 )); then echo "::error::UK download did not finish within its time budget"; exit 1; fi
+          printf '%s  uk.osm.pbf\n' "$expected" | md5sum --check
+          osmium fileinfo uk.osm.pbf
           osmium tags-filter uk.osm.pbf 'nwr/amenity=police,hospital,doctors,pharmacy,toilets,parking,library,atm' 'nwr/railway=station' -o filtered.osm.pbf
           rm uk.osm.pbf
       - name: Extract and tile
