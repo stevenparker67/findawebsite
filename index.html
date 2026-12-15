@@ -259,9 +259,25 @@ document.getElementById("load-amenities").addEventListener("click", async () => 
       directions.href = url.href;
       directions.target = "_blank";
       directions.rel = "noopener noreferrer";
-      directions.textContent = "Get directions";
+      directions.textContent = "Directions to map pin";
       directions.style.display = "block";
       label.appendChild(directions);
+      if (typeof place.name === "string" && place.name.trim()) {
+        const lookup = document.createElement("a");
+        const search = new URL("https://www.google.com/maps/search/");
+        search.searchParams.set("api","1");
+        search.searchParams.set("query",place.name.trim()+" near "+lat+","+lon);
+        lookup.href = search.href;
+        lookup.target = "_blank";
+        lookup.rel = "noopener noreferrer";
+        lookup.textContent = "Search for "+place.name.trim();
+        lookup.style.display = "block";
+        label.appendChild(lookup);
+      }
+      const note = document.createElement("small");
+      note.textContent = "Directions use the mapped coordinates. Google Maps may show another business at the same site. Confirm the destination before travelling.";
+      note.style.display = "block";
+      label.appendChild(note);
       L.circleMarker([lat,lon],{radius:7,color:"#1d4ed8",fillOpacity:0.8}).bindPopup(label).addTo(amenityLayer);
       count++;
     }
@@ -442,9 +458,12 @@ if (b.founding_business === true) {
     directions.href = destination.href;
     directions.target = "_blank";
     directions.rel = "noopener noreferrer";
-    directions.textContent = "Get directions";
+    directions.textContent = "Directions to map pin";
     directions.style.cssText = "display:block;margin-top:12px;";
     card.appendChild(directions);
+    const routeNote = document.createElement("small");
+    routeNote.textContent = "Google Maps may label a nearby business. Confirm the destination before travelling.";
+    card.appendChild(routeNote);
   }
   if (b.business_type === "mobile") {
     const area = document.createElement("p");
