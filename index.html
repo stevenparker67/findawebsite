@@ -109,7 +109,7 @@ footer {
 </section>
 <section style="max-width:900px;margin:auto;padding:20px;" aria-labelledby="map-heading">
 <h2 id="map-heading">Explore the UK map</h2>
-<details open style="margin-bottom:12px;"><summary style="cursor:pointer;background:#102b46;color:white;padding:14px;border-radius:10px;font-weight:bold;">Essential places — show or hide options</summary><p>Explore essential places in our London pilot. Coverage is incomplete and includes mapped points and areas. Check availability and opening hours independently. Data: BBBike London / &copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a>, <a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener noreferrer">ODbL</a>. <a href="data/london-amenities.json">Download source dataset</a>.</p><label for="amenity-type">Choose essential places</label><select id="amenity-type" style="width:100%;padding:12px;"><option value="">Hide essential places</option><option value="police">Police stations</option><option value="hospital">Hospitals</option><option value="doctors">GP surgeries</option><option value="pharmacy">Pharmacies</option><option value="station">Railway stations</option><option value="toilets">Public toilets</option><option value="parking">Public car parks</option><option value="library">Libraries</option><option value="atm">Cash machines</option></select><button type="button" id="amenity-near-me">Centre map on my location</button><button type="button" id="load-amenities">Find essential places in this map area</button><p id="amenity-status" role="status">Zoom into a town to search.</p></details>
+<details open style="margin-bottom:12px;"><summary style="cursor:pointer;background:#102b46;color:white;padding:14px;border-radius:10px;font-weight:bold;">Essential places — show or hide options</summary><p>Explore mapped essential places in the UK. Coverage is incomplete and includes mapped points and areas; the London pilot is used if the UK dataset has not been published. Check availability and opening hours independently. Data: Geofabrik UK / BBBike London / &copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a>, <a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener noreferrer">ODbL</a>. <a href="data/london-amenities.json">Download London source dataset</a>. <a href="data/uk-amenities/manifest.json">UK dataset index</a>.</p><label for="amenity-type">Choose essential places</label><select id="amenity-type" style="width:100%;padding:12px;"><option value="">Hide essential places</option><option value="police">Police stations</option><option value="hospital">Hospitals</option><option value="doctors">GP surgeries</option><option value="pharmacy">Pharmacies</option><option value="station">Railway stations</option><option value="toilets">Public toilets</option><option value="parking">Public car parks</option><option value="library">Libraries</option><option value="atm">Cash machines</option></select><button type="button" id="amenity-near-me">Centre map on my location</button><button type="button" id="load-amenities">Find essential places in this map area</button><p id="amenity-status" role="status">Zoom into a town to search.</p></details>
 <div id="business-map" style="height:360px;border-radius:12px;background:#e2e8f0;" aria-label="Map of public business premises"></div>
 <p id="map-status" role="status">Our map is growing! New businesses are added as our network grows across the UK. Check back regularly to discover more shops and services in your area.</p>
 <p>Online and mobile businesses appear in search results rather than as premises pins.</p>
@@ -203,19 +203,46 @@ document.getElementById("load-amenities").addEventListener("click", async () => 
   if (!allowed.includes(type)) return;
   if (Date.now() - lastAmenityRequest < 3000) { amenityStatus.textContent = "Please wait a few seconds before searching again."; return; }
   lastAmenityRequest = Date.now();
-  if (bounds.getNorth() < 51.278038 || bounds.getSouth() > 51.702864 || bounds.getEast() < -0.595111 || bounds.getWest() > 0.422909) {
-    amenityStatus.textContent = "Essential places are currently available in our London pilot area only. UK business search remains available nationwide.";
-    return;
-  }
-  amenityStatus.textContent = "Loading London essential places…";
+  amenityStatus.textContent = "Loading essential places…";
   amenityButton.disabled = true;
   try {
-    const response = await fetch("data/london-amenities.json", {signal:AbortSignal.timeout(15000)});
-    if (!response.ok) throw Error("Dataset unavailable");
-    const data = await response.json();
+    let data, coverage = "UK extract";
+    const signal = AbortSignal.timeout(20000);
+    const manifestResponse = await fetch("data/uk-amenities/manifest.json", {signal});
+    if (manifestResponse.status === 404) {
+      coverage = "London pilot";
+      if (bounds.getNorth() < 51.278038 || bounds.getSouth() > 51.702864 || bounds.getEast() < -0.595111 || bounds.getWest() > 0.422909) {
+        if (version === amenityVersion) amenityStatus.textContent = "UK essential-place data is not yet published. London pilot available; business search remains nationwide.";
+        return;
+      }
+      const response = await fetch("data/london-amenities.json", {signal});
+      if (!response.ok) throw Error("London dataset unavailable");
+      data = await response.json();
+    } else {
+      if (!manifestResponse.ok) throw Error("UK dataset index unavailable");
+      const manifest = await manifestResponse.json();
+      if (manifest.schema !== 1 || !manifest.tiles || typeof manifest.tiles !== "object" || Array.isArray(manifest.tiles)) throw Error("Invalid UK dataset index");
+      const keys = [];
+      for (let y = Math.floor(bounds.getSouth()*4); y <= Math.floor(bounds.getNorth()*4); y++)
+        for (let x = Math.floor(bounds.getWest()*4); x <= Math.floor(bounds.getEast()*4); x++) {
+          const key = y+"_"+x;
+          if (Object.hasOwn(manifest.tiles,key)) keys.push(key);
+        }
+      if (keys.length > 9) throw Error("Zoom closer to a town");
+      const tiles = await Promise.all(keys.map(async key => {
+        const response = await fetch("data/uk-amenities/"+key+".json",{signal});
+        if (!response.ok) throw Error("Local dataset unavailable");
+        const tile = await response.json();
+        if (!Array.isArray(tile.places)) throw Error("Invalid local dataset");
+        return tile.places;
+      }));
+      data = {places:tiles.flat()};
+    }
     if (!Array.isArray(data.places)) throw Error("Invalid dataset");
     if (version !== amenityVersion) return;
     const elements = data.places.filter(p => p.category === type && Number.isFinite(p.lat) && Number.isFinite(p.lon) && bounds.contains([p.lat,p.lon]));
+    const center = bounds.getCenter();
+    elements.sort((a,b) => (a.lat-center.lat)**2 + ((a.lon-center.lng)*Math.cos(center.lat*Math.PI/180))**2 - (b.lat-center.lat)**2 - ((b.lon-center.lng)*Math.cos(center.lat*Math.PI/180))**2);
     let count = 0;
     const limited = elements.length > 500;
     for (const place of elements.slice(0,500)) {
@@ -238,7 +265,7 @@ document.getElementById("load-amenities").addEventListener("click", async () => 
       L.circleMarker([lat,lon],{radius:7,color:"#1d4ed8",fillOpacity:0.8}).bindPopup(label).addTo(amenityLayer);
       count++;
     }
-    amenityStatus.textContent = count ? count+" essential places shown (London pilot; coverage may be incomplete)."+(limited ? " Zoom closer to see more results." : "") : "No mapped places found in this map area. London pilot coverage is incomplete; this does not mean no services exist.";
+    amenityStatus.textContent = count ? count+" essential places shown ("+coverage+"; coverage may be incomplete)."+(limited ? " Zoom closer to see more results." : "") : "No mapped places found in this map area. Coverage is incomplete; this does not mean no services exist.";
   } catch (error) {
     if (version === amenityVersion) amenityStatus.textContent = "Essential places unavailable (" + error.message + "). Please try again later.";
   } finally {
