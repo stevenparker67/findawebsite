@@ -270,7 +270,7 @@ document.getElementById("load-amenities").addEventListener("click", async () => 
         lookup.href = search.href;
         lookup.target = "_blank";
         lookup.rel = "noopener noreferrer";
-        lookup.textContent = "Search for "+place.name.trim();
+        lookup.textContent = "Find "+place.name.trim()+" on Google Maps (opens externally)";
         lookup.style.display = "block";
         label.appendChild(lookup);
       }
