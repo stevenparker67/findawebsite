@@ -76,17 +76,17 @@ a { color: #15803d; }
 <p>Monthly: 99p for your first month, then £1.99 per month.<br>Annual: £14.99 per year.</p>
 </div>
 <form id="registration">
-<label>Business name</label>
-<input type="text" required>
+<label for="business-name">Business name</label>
+<input id="business-name" type="text" required>
 
-<label>Business website</label>
-<input type="url" placeholder="https://" required>
+<label for="business-website">Business website</label>
+<input id="business-website" type="url" placeholder="https://" required>
 
-<label>Business email</label>
-<input type="email" required>
+<label for="business-email">Business email</label>
+<input id="business-email" type="email" required>
 
-<label>Business category</label>
-<input type="text" placeholder="e.g. Gifts, Plumbing" required>
+<label for="business-category">Business category</label>
+<input id="business-category" type="text" placeholder="e.g. Gifts, Plumbing" required>
 
 <label for="business-type">Business type</label>
 <select id="business-type" required style="width:100%;padding:12px;margin-top:8px;">
@@ -95,19 +95,20 @@ a { color: #15803d; }
 <option value="online">Online business</option>
 <option value="mobile">Mobile or home-based service</option>
 </select>
-<label>Location or service area</label>
+<label for="business-location">Location or service area</label>
 <p style="font-size:14px;">For mobile services, list every town you cover, separated by commas (e.g. Orpington, Bromley, Sidcup). For physical premises, enter your town. Online businesses can enter UK Online. This information is public: do not enter a private home address.</p>
-<input type="text" placeholder="e.g. Romford, Essex or UK Online" required>
+<input id="business-location" type="text" placeholder="e.g. Romford, Essex or UK Online" required>
 
-<label>Business description</label>
-<textarea rows="5" maxlength="500" required></textarea>
+<label for="business-description">Business description</label>
+<textarea id="business-description" rows="5" maxlength="500" required></textarea>
 
 <label for="public-phone">Public business telephone (optional)</label>
-<input id="public-phone" type="tel" pattern="[+0-9][0-9 ()\-]{6,24}" maxlength="25" placeholder="Business telephone number">
+<input id="public-phone" type="tel" pattern="[+0-9][0-9 \(\)\-]{6,24}" maxlength="25" placeholder="Business telephone number">
 <p style="font-size:14px;">Only enter a number you agree to publish for customer calls.</p>
 <label><input id="service-24" type="checkbox" style="width:auto;"> Available 24 hours, every day</label>
-<label>Business advertising picture</label>
-<input type="file" accept="image/*">
+<label for="business-picture">Business advertising picture</label>
+<input id="business-picture" type="file" accept="image/*" disabled>
+<p style="font-size:14px;">Image uploads are not available in this preview. Please do not send an image yet.</p>
 <label for="plan">Choose your subscription</label>
 <select id="plan" required style="width:100%;padding:12px;margin-bottom:20px;">
   <option value="monthly">99p first month, then £1.99/month</option>
@@ -130,24 +131,28 @@ const message = document.getElementById("message");
 form.addEventListener("submit", async function(event) {
   event.preventDefault();
 
-  const fields = form.querySelectorAll("input");
   const button = form.querySelector("button");
+  if (button.disabled) return;
+  const plan = document.getElementById("plan").value;
+  if (!["monthly","yearly","founding"].includes(plan)) return;
+  const getValue = id => document.getElementById(id).value.trim();
 
   const business = {
     id: crypto.randomUUID(),
-    business_name: fields[0].value.trim(),
-    website: fields[1].value.trim(),
-    email: fields[2].value.trim(),
-    category: fields[3].value.trim(),
-    location: document.getElementById("business-type").value === "online" ? "UK Online" : fields[4].value.trim(),
+    business_name: getValue("business-name"),
+    website: getValue("business-website"),
+    email: getValue("business-email"),
+    category: getValue("business-category"),
+    location: document.getElementById("business-type").value === "online" ? "UK Online" : getValue("business-location"),
     business_type: document.getElementById("business-type").value,
     public_phone: document.getElementById("public-phone").value.trim() || null,
     service_24_hours: document.getElementById("service-24").checked,
-    description: form.querySelector("textarea").value.trim(),
-founding_requested: document.getElementById("plan").value === "founding"
+    description: getValue("business-description"),
+founding_requested: plan === "founding"
   };
 
-  button.disabled = true;
+  const activeControls = [...form.querySelectorAll("input, select, textarea, button")].filter(el => !el.disabled);
+  activeControls.forEach(el => el.disabled = true);
   message.textContent = "Saving your registration...";
 
   try {
@@ -173,7 +178,7 @@ if (business.founding_requested) {
   return;
 }
 const paymentUrl = new URL(
-  document.getElementById("plan").value === "yearly"
+  plan === "yearly"
   ? "https://buy.stripe.com/cNicN6cON2Kj0gD4oSdUY01"
   : "https://buy.stripe.com/9B600keWVgB97J55sWdUY00?prefilled_promo_code=WELCOME99"
 );
@@ -183,7 +188,7 @@ window.location.href = paymentUrl.toString();
   } catch (error) {
     message.textContent = "Unable to save registration. Please try again.";
   } finally {
-    button.disabled = false;
+    activeControls.forEach(el => el.disabled = false);
   }
 });
 </script>
