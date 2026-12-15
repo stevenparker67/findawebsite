@@ -1,0 +1,79 @@
+name: Validate nationwide essential places
+on:
+  workflow_dispatch:
+  push:
+    branches: [uk-map-coverage]
+    paths:
+      - '.github/workflows/uk-amenities.yml'
+      - 'scripts/tile_uk_amenities.py'
+permissions:
+  contents: write
+concurrency:
+  group: uk-map-coverage
+  cancel-in-progress: false
+jobs:
+  build:
+    if: github.ref == 'refs/heads/uk-map-coverage'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install extraction tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y osmium-tool
+          pip install 'osmium>=4,<5' 'shapely>=2,<3'
+      - name: Download UK extract and retain essential features
+        run: |
+          curl --fail --location --retry 2 --max-time 900 -o uk.osm.pbf https://download.geofabrik.de/europe/united-kingdom-latest.osm.pbf
+          osmium tags-filter uk.osm.pbf 'nwr/amenity=police,hospital,doctors,pharmacy,toilets,parking,library,atm' 'nwr/railway=station' -o filtered.osm.pbf
+          rm uk.osm.pbf
+      - name: Extract and tile
+        run: |
+          python scripts/extract_amenities.py filtered.osm.pbf uk-places.json
+          python scripts/tile_uk_amenities.py uk-places.json uk-tiles
+      - name: Check London regression, tiles and browser syntax
+        run: |
+          python - <<'PY'
+          import collections,json,pathlib,math,re
+          root=pathlib.Path('uk-tiles')
+          m=json.loads((root/'manifest.json').read_text())
+          original=json.loads(pathlib.Path('data/london-amenities.json').read_text())['places']
+          def london(r):
+              return 51.278038<=r['lat']<=51.702864 and -0.595111<=r['lon']<=0.422909
+          old=collections.Counter(r['category'] for r in original if london(r))
+          new=collections.Counter()
+          seen=set()
+          for key,n in m['tiles'].items():
+              rows=json.loads((root/(key+'.json')).read_text())['places']
+              assert len(rows)==n
+              for r in rows:
+                  assert key==f"{math.floor(r['lat']*4)}_{math.floor(r['lon']*4)}"
+                  ident=(r['osm_type'],r['id'])
+                  assert ident not in seen
+                  seen.add(ident)
+                  if london(r):new[r['category']]+=1
+          assert len(seen)==m['total']
+          print('London baseline',old,'new',new)
+          assert all(new[k]>=0.8*v for k,v in old.items()),'London coverage regression'
+          assert sum(p.stat().st_size for p in root.iterdir())<80*1024*1024
+          html=pathlib.Path('index.html').read_text()
+          inline=re.findall(r'<script(?:\s[^>]*)?>(.*?)</script>',html,re.S)
+          pathlib.Path('/tmp/map-inline.js').write_text('\n'.join(s for s in inline if s.strip() and not s.lstrip().startswith('{')))
+          PY
+          node --check /tmp/map-inline.js
+      - name: Commit validated tiles to candidate branch only
+        run: |
+          mkdir -p data
+          rm -rf data/uk-amenities
+          mv uk-tiles data/uk-amenities
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/uk-amenities
+          if ! git diff --cached --quiet; then
+            git commit -m "Publish validated UK essential-place tiles to candidate branch"
+            git push origin HEAD:uk-map-coverage
+          fi
