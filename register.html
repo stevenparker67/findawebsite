@@ -96,9 +96,19 @@ a { color: #15803d; }
 <option value="mobile">Mobile or home-based service</option>
 </select>
 <label for="business-location">Location or service area</label>
-<p style="font-size:14px;">For mobile services, list every town you cover, separated by commas (e.g. Orpington, Bromley, Sidcup). For physical premises, enter your town. Online businesses are listed as UK Online automatically. This information is public: do not enter a private home address.</p>
+<p style="font-size:14px;">For mobile services, put your main town first. This determines your founding location. Separate extra towns or whole regions with commas. For physical premises, enter your town. Online businesses are listed as UK Online automatically. This information is public: do not enter a private home address.</p>
 <input id="business-location" type="text" placeholder="e.g. Romford, Essex or UK Online" required>
 
+<div id="regions" hidden>
+<label for="region-choice">Add a whole service area (optional)</label>
+<p>Only add regions you cover in full. For example, Orpington, South London, East London, Kent, Essex. South London includes South East and South West London. Town coverage is approximate. Add any important towns by name too.</p>
+<select id="region-choice" style="width:100%;padding:12px;font-size:16px"><option value="">Choose a region to add</option></select>
+<p id="region-info" role="status"></p>
+<label for="town-test">Check a customer’s town (optional)</label>
+<input id="town-test" placeholder="e.g. Dartford or Ashford, Kent" autocomplete="off" aria-describedby="town-result">
+<p id="town-result" role="status"></p>
+<small>Remove an area by editing the location above. Town data adapted from <a href="https://www.geonames.org/">GeoNames</a> via <a href="https://github.com/lutangar/cities.json">cities.json</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>).</small>
+</div>
 <label for="business-description">Business description</label>
 <textarea id="business-description" rows="5" maxlength="500" required></textarea>
 
@@ -125,6 +135,7 @@ a { color: #15803d; }
 <p>Submitting this form sends your details for review. Paid plans continue to Stripe checkout. Founding applications do not require payment.</p>
 </form>
 </main>
+<script src="service-areas.js?v=1"></script>
 <script>
 const databaseUrl = "https://ogjavfzcfihsmghxchxi.supabase.co";
 const databaseKey = "sb_publishable_95QFqDHmEn2tDFscVXnIUA_vk2GzmaA";
@@ -216,7 +227,37 @@ if (foundingOnly) {
 }
 const businessType = document.getElementById("business-type");
 const area = document.getElementById("business-location");
+const choice=document.getElementById('region-choice');
+const regionInfo=document.getElementById('region-info');
+for(const name of window.serviceAreas?.names || []) choice.add(new Option(name,name));
+const townTest=document.getElementById('town-test');
+function checkTown(){
+ const town=townTest.value.trim();
+ document.getElementById('town-result').textContent=!town||!window.serviceAreas?'':
+   window.serviceAreas.matcher(town)(area.value)
+    ? 'This search matches your service area.'
+    : 'No match yet. If you cover this town, add it by name to your location above.';
+}
+townTest.addEventListener('input',checkTown);
+townTest.addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();checkTown();}});
+area.addEventListener('input',checkTown);
+choice.addEventListener('change',()=>{
+ const name=choice.value;
+ choice.value='';
+ if(!name) return;
+ const parts=area.value.split(/[,;\n]+/).map(x=>x.trim()).filter(Boolean);
+ if(!parts.length){regionInfo.textContent='Enter your main town first, then choose the region.';area.focus();return;}
+ const clean=window.serviceAreas.clean;
+ if(parts.some(x=>clean(x)===clean(name))){regionInfo.textContent=name+' is already included.';return;}
+ area.value=[...parts,name].join(', ');
+ regionInfo.textContent='Your areas: '+area.value;
+ checkTown();
+});
+area.addEventListener('input',()=>regionInfo.textContent='');
 function updateArea() {
+  checkTown();
+  document.getElementById('regions').hidden=businessType.value!=='mobile'||!window.serviceAreas;
+  regionInfo.textContent='';
   const online = businessType.value === "online";
   area.disabled = online;
   area.required = !online;
