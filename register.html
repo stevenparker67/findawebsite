@@ -322,7 +322,7 @@ function updateArea() {
   document.getElementById('mobile-coverage').hidden=!isMobile();
   document.getElementById('location-label').textContent=isMobile()?'Main town or city':'Town or city';
   document.getElementById('location-help').textContent=isMobile()?
-    'Your main town is public and determines your one founding place. Enter a town only. Never enter a home address.':
+    'Your main town is public and determines your one founding place. The map may show an approximate town-centre marker. Enter a town only. Never enter a home address.':
     businessType.value==='online'?'Listed automatically as UK Online.':'Enter your public town or city. Never enter a home address.';
   validateTown();
   checkTown();
