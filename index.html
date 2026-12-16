@@ -94,14 +94,14 @@ footer {
     <input id="location" aria-label="Town or location (optional)" placeholder="Location (optional)">
     <button type="button" id="use-location" style="background:white;color:#183047;border:1px solid #ccd5df;">Show distance from my location</button>
     <p id="distance-status" role="status"></p>
-<label for="nearby-radius" style="display:block;text-align:left;">Distance to public premises</label><select id="nearby-radius" disabled style="width:100%;padding:12px;"><option value="">Any distance</option><option value="5">Within 5 miles</option><option value="10">Within 10 miles</option><option value="25">Within 25 miles</option><option value="50">Within 50 miles</option></select><p style="font-size:13px;">Distance limits apply to public premises only. Mobile services are matched by declared towns; online businesses remain nationwide.</p>
+<label for="nearby-radius" style="display:block;text-align:left;">Distance to public premises</label><select id="nearby-radius" disabled style="width:100%;padding:12px;"><option value="">Any distance</option><option value="5">Within 5 miles</option><option value="10">Within 10 miles</option><option value="25">Within 25 miles</option><option value="50">Within 50 miles</option></select><p style="font-size:13px;">Distance limits apply to public premises only. Mobile services match listed towns and supported regions. Try a town and county for shared names, e.g. Ashford, Kent. Coverage is incomplete; online businesses remain nationwide.</p>
     <label style="display:block;text-align:left;"><input id="only-24" type="checkbox" style="width:auto;"> 24-hour services only</label>
     <button onclick="searchBusinesses()">Search businesses</button>
     <button type="button" style="background:white;color:#183047;border:1px solid #ccd5df;" onclick="document.getElementById('keyword').value='';document.getElementById('location').value='';selectCategory('');document.getElementById('only-24').checked=false;document.getElementById('nearby-radius').value='';searchBusinesses();">Clear search</button>
   </div>
 </section>
 
-<section style="max-width:600px;margin:auto;padding:0 20px 20px;" aria-labelledby="category-heading"><h2 id="category-heading">Browse categories</h2><div class="category-grid"><button type="button" data-category="shopping|shop|gifts|retail" aria-pressed="false"><span aria-hidden="true">🛍️</span>Shopping</button><button type="button" data-category="plumb|electric|builder|roof|trade|decorat" aria-pressed="false"><span aria-hidden="true">🔧</span>Tradespeople</button><button type="button" data-category="motor|mechanic|tyre|breakdown|vehicle|battery" aria-pressed="false"><span aria-hidden="true">🚗</span>Motoring</button><button type="button" data-category="food|drink|bakery|restaurant|cafe|fruit|vegetable" aria-pressed="false"><span aria-hidden="true">🍴</span>Food &amp; Drink</button><button type="button" data-category="hair|beauty|barber|salon" aria-pressed="false"><span aria-hidden="true">✂️</span>Hair &amp; Beauty</button><button type="button" data-category="home|garden|furniture|kitchen|decor" aria-pressed="false"><span aria-hidden="true">🏡</span>Home &amp; Garden</button><button type="button" data-category="health|fitness|dentist|physio" aria-pressed="false"><span aria-hidden="true">➕</span>Health</button><button type="button" data-category="professional|account|legal|consult|solicitor|finance|budgeting" aria-pressed="false"><span aria-hidden="true">💼</span>Professional &amp; Finance</button><button type="button" data-category="online-only" aria-pressed="false"><span aria-hidden="true">🌐</span>UK Online</button><button type="button" data-category="" aria-pressed="true"><span aria-hidden="true">▦</span>All categories</button></div><div id="shopping-options" hidden style="margin-top:16px;"><h3>Shopping categories</h3><div class="category-grid"><button type="button" data-shopping="home & gifts|gifts|home accessories" aria-pressed="false">Home &amp; Gifts</button><button type="button" data-shopping="clothing|fashion|shoes" aria-pressed="false">Fashion</button><button type="button" data-shopping="electronics|computers" aria-pressed="false">Electronics</button><button type="button" data-shopping="" aria-pressed="true">All shopping</button></div></div><div id="motoring-options" hidden style="margin-top:16px;"><h3>Motoring &amp; Breakdown Services</h3><div class="category-grid"><button type="button" data-motoring="mobile mechanic|mobile vehicle repair|mobile car repair" aria-pressed="false">Mobile mechanics</button><button type="button" data-motoring="mobile tyre|mobile tire" aria-pressed="false">Mobile tyre fitting</button><button type="button" data-motoring="breakdown|recovery" aria-pressed="false">Breakdown recovery</button><button type="button" data-motoring="battery" aria-pressed="false">Battery replacement</button><button type="button" data-motoring="vehicle transport" aria-pressed="false">Vehicle transportation</button><button type="button" data-motoring="" aria-pressed="true">All motoring</button></div></div></section>
+<section style="max-width:600px;margin:auto;padding:0 20px 20px;" aria-labelledby="category-heading"><h2 id="category-heading">Browse categories</h2><div class="category-grid"><button type="button" data-category="shopping|shop|gifts|retail" aria-pressed="false"><span aria-hidden="true">🛍️</span>Shopping</button><button type="button" data-category="plumb|electric|builder|roof|trade|decorat" aria-pressed="false"><span aria-hidden="true">🔧</span>Tradespeople</button><button type="button" data-category="motor|mechanic|tyre|breakdown|vehicle|battery" aria-pressed="false"><span aria-hidden="true">🚗</span>Motoring</button><button type="button" data-category="food|drink|bakery|catering|caterer|restaurant|cafe|fruit|vegetable" aria-pressed="false"><span aria-hidden="true">🍴</span>Food &amp; Drink</button><button type="button" data-category="hair|beauty|barber|salon" aria-pressed="false"><span aria-hidden="true">✂️</span>Hair &amp; Beauty</button><button type="button" data-category="home|garden|furniture|kitchen|decor" aria-pressed="false"><span aria-hidden="true">🏡</span>Home &amp; Garden</button><button type="button" data-category="health|fitness|dentist|physio" aria-pressed="false"><span aria-hidden="true">➕</span>Health</button><button type="button" data-category="professional|account|legal|consult|solicitor|finance|budgeting" aria-pressed="false"><span aria-hidden="true">💼</span>Professional &amp; Finance</button><button type="button" data-category="online-only" aria-pressed="false"><span aria-hidden="true">🌐</span>UK Online</button><button type="button" data-category="" aria-pressed="true"><span aria-hidden="true">▦</span>All categories</button></div><div id="shopping-options" hidden style="margin-top:16px;"><h3>Shopping categories</h3><div class="category-grid"><button type="button" data-shopping="home & gifts|gifts|home accessories" aria-pressed="false">Home &amp; Gifts</button><button type="button" data-shopping="clothing|fashion|shoes" aria-pressed="false">Fashion</button><button type="button" data-shopping="electronics|computers" aria-pressed="false">Electronics</button><button type="button" data-shopping="" aria-pressed="true">All shopping</button></div></div><div id="motoring-options" hidden style="margin-top:16px;"><h3>Motoring &amp; Breakdown Services</h3><div class="category-grid"><button type="button" data-motoring="mobile mechanic|mobile vehicle repair|mobile car repair" aria-pressed="false">Mobile mechanics</button><button type="button" data-motoring="mobile tyre|mobile tire" aria-pressed="false">Mobile tyre fitting</button><button type="button" data-motoring="breakdown|recovery" aria-pressed="false">Breakdown recovery</button><button type="button" data-motoring="battery" aria-pressed="false">Battery replacement</button><button type="button" data-motoring="vehicle transport" aria-pressed="false">Vehicle transportation</button><button type="button" data-motoring="" aria-pressed="true">All motoring</button></div></div></section>
 <section class="results">
   <h2>Explore businesses</h2>
   <p id="result-count" role="status" style="color:#526477;"></p>
@@ -140,6 +140,7 @@ footer {
 </footer>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="service-areas.js?v=1"></script>
 <script>
 const db = supabase.createClient(
   "https://ogjavfzcfihsmghxchxi.supabase.co",
@@ -360,6 +361,8 @@ async function searchBusinesses() {
   const normalizeSearch = value => String(value || "").toLowerCase().replace(/[-–—]/g, " ").replace(/\s+/g, " ").trim();
   const keyword = normalizeSearch(document.getElementById("keyword").value);
   const location = document.getElementById("location").value.toLowerCase().trim();
+const covers = window.serviceAreas?.matcher(location) ||
+    (value => value.toLowerCase().split(/[,;\n]+/).some(area => area.trim() === location));
 const { data, error } = await db
   .from("businesses")
   .select("business_name, website, category, location, description, image_url, founding_business, business_type, map_latitude, map_longitude, public_phone, service_24_hours")
@@ -386,7 +389,7 @@ const { data, error } = await db
     (selectedCategory === "online-only" ? isOnlineBusiness(b) : !selectedCategory || selectedCategory.split("|").some(term => normalizeSearch(b.category + " " + b.description + " " + b.name).includes(normalizeSearch(term)))) &&
     (!selectedShopping || selectedShopping.split("|").some(term => (b.category + " " + b.description).toLowerCase().includes(term))) &&
     (!selectedMotoring || selectedMotoring.split("|").some(term => normalizeSearch(b.category + " " + b.description + " " + b.name).includes(normalizeSearch(term)))) &&
-    (!location || isOnlineBusiness(b) || (b.business_type === "mobile" ? b.location.toLowerCase().split(/[,;\n]+/).some(area => area.trim() === location) : b.location.toLowerCase().includes(location)))
+    (!location || isOnlineBusiness(b) || (b.business_type === "mobile" ? covers(b.location) : b.location.toLowerCase().includes(location)))
   );
 
   updateMap(matches);
@@ -457,7 +460,7 @@ matches.forEach(b => {
 
   const loc = document.createElement("p");
   loc.textContent = b.location;
-  card.appendChild(loc);
+  if (b.business_type !== "mobile") card.appendChild(loc);
 if (b.founding_business === true) {
   const badge = document.createElement("span");
   badge.textContent = "⭐ Founding Business";
@@ -530,6 +533,7 @@ document.getElementById("result-count").textContent = "Choose a category or sear
 </script>
 <footer style="background:#102c42;color:white;text-align:center;padding:25px;">
   <p><a href="beta.html" style="color:#6ee7b7;">Help test Find UK Business before our 2027 launch</a></p>
+  <p style="font-size:13px">Town names adapted from <a style="color:#6ee7b7" href="https://www.geonames.org/">GeoNames</a> via <a style="color:#6ee7b7" href="https://github.com/lutangar/cities.json">cities.json</a> (<a style="color:#6ee7b7" href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>). London service areas are approximate.</p>
   <p>Contact us</p>
   <a href="mailto:findukbusiness@gmail.com" style="color:#6ee7b7;">findukbusiness@gmail.com</a>
 <p><a href="privacy.html" style="color:#6ee7b7;">Privacy Policy</a></p>
