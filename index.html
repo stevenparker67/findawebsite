@@ -113,9 +113,9 @@ footer {
 <p>Coverage is incomplete. Check access, charges and opening hours. Some car parks and toilets are private.</p>
 <details><summary style="cursor:pointer;padding:10px 0;">Map data and downloads</summary><p>Geofabrik UK / BBBike London / &copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a>, <a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener noreferrer">ODbL</a>. <a href="data/london-amenities.json">Download London source dataset</a>. <a href="data/uk-amenities/manifest.json">UK dataset index</a>.</p></details>
 <label for="amenity-type"><strong>Choose essential places</strong></label><select id="amenity-type" style="width:100%;padding:12px;"><option value="">Select a type or hide places</option><option value="police">Police stations</option><option value="hospital">Hospitals</option><option value="doctors">GP surgeries</option><option value="pharmacy">Pharmacies</option><option value="station">Railway stations</option><option value="toilets">Mapped toilets</option><option value="parking">Mapped car parks</option><option value="library">Libraries</option><option value="atm">Cash machines</option></select><button type="button" id="amenity-near-me">Centre map on my location</button><button type="button" id="load-amenities">Find essential places in this map area</button><p id="amenity-status" role="status">Zoom into a town to search.</p></details>
-<div id="business-map" style="height:360px;border-radius:12px;background:#e2e8f0;" aria-label="Map of public business premises"></div>
+<div id="business-map" style="height:360px;border-radius:12px;background:#e2e8f0;" aria-label="Business map showing public premises and approximate mobile service towns"></div>
 <p id="map-status" role="status">Our map is growing! New businesses are added as our network grows across the UK. Check back regularly to discover more shops and services in your area.</p>
-<p>Online and mobile businesses appear in search results rather than as premises pins.</p>
+<p><strong style="color:#185ac6">Blue shop</strong> · Public premises<br><strong style="color:#06764e">Green van</strong> · Approximate main town for mobile services<br>Online businesses appear in search only. Tap a marker for details.</p>
 <a href="register.html">Register your business</a>
 </section>
 
@@ -154,23 +154,86 @@ if (window.L) {
 } else {
   document.getElementById("map-status").textContent = "Map unavailable. You can still search businesses above.";
 }
-function updateMap(matches) {
+let townIndex;
+function loadTownIndex() {
+  if (!townIndex) {
+    townIndex = fetch('uk-town-centres.json', {signal:AbortSignal.timeout(12000)})
+      .then(async response => {
+        if (!response.ok) throw Error();
+        const data = await response.json();
+        if (!data.towns) throw Error();
+        return data.towns;
+      }).catch(() => { townIndex = null; return null; });
+  }
+  return townIndex;
+}
+function businessIcon(mobile) {
+  const symbol = mobile
+    ? '<path d="M7 12h13v11H7zM21 15h4l4 5v3h-8z"/><circle cx="12" cy="24" r="2.4"/><circle cx="25" cy="24" r="2.4"/>'
+    : '<path d="M9 11h18l3 6H6zM9 18h18v8h-7v-6h-4v6H9z"/>';
+  return L.divIcon({
+    className: mobile?'mobile-town-pin':'premises-pin',iconSize:[36,44],iconAnchor:[18,43],popupAnchor:[0,-39],
+    html:'<svg aria-hidden="true" viewBox="0 0 36 44" width="36" height="44"><path stroke="white" stroke-width="2" fill="'+
+      (mobile?'#06764e':'#185ac6')+'" d="M18 42C14 37 1 26 1 18a17 17 0 0 1 34 0c0 8-13 19-17 24Z"/><g fill="white">'+symbol+'</g></svg>'
+  });
+}
+async function updateMap(matches) {
   if (!pins) return;
+  const version = searchVersion;
+  const status = document.getElementById('map-status');
   pins.clearLayers();
-  const points = [];
+  const mobileCount = matches.filter(b => b.business_type==='mobile').length;
+  let towns;
+  if (mobileCount) {
+    status.textContent='Finding mobile service towns…';
+    towns = await loadTownIndex();
+    if (version !== searchVersion) return;
+  }
+  const points=[],groups=new Map();
+  let premises=0, mobile=0;
   for (const b of matches) {
-    if (b.business_type !== "physical" || !Number.isFinite(b.map_latitude) || !Number.isFinite(b.map_longitude)) continue;
-    const point = [b.map_latitude, b.map_longitude];
-    const popup = document.createElement("div");
-    const name = document.createElement("strong");
-    name.textContent = b.name;
-    popup.appendChild(name);
-    L.marker(point).bindPopup(popup).addTo(pins);
+    if (b.business_type==='mobile') {
+      // Never use an applicant's coordinates or infer a base from other service areas.
+      const town=b.location.split(/[,;\n]/)[0].trim();
+      const key=window.serviceAreas?.clean(town);
+      const point=key && towns && Object.hasOwn(towns,key) && towns[key];
+      if (!Array.isArray(point) || point.length!==2 || !point.every(Number.isFinite)) continue;
+      if (!groups.has(key)) groups.set(key,{town,point,list:[]});
+      groups.get(key).list.push(b);
+      mobile++;
+    } else if (b.business_type==='physical' && Number.isFinite(b.map_latitude) && Number.isFinite(b.map_longitude)) {
+      const point=[b.map_latitude,b.map_longitude];
+      const popup=document.createElement('strong');
+      popup.textContent=b.name;
+      L.marker(point,{icon:businessIcon(false),title:b.name+' · Public premises'}).bindPopup(popup).addTo(pins);
+      points.push(point);
+      premises++;
+    }
+  }
+  for (const {town,point,list} of groups.values()) {
+    const popup=document.createElement('div');
+    const heading=document.createElement('strong');
+    heading.textContent=town+' · Mobile service'+(list.length===1?'':'s');
+    const notice=document.createElement('p');
+    notice.textContent='Approximate town centre only. No customer visiting address.';
+    popup.append(heading,notice);
+    for (const b of list) {
+      const name=document.createElement('strong'),coverage=document.createElement('p');
+      name.textContent=b.name;
+      coverage.textContent='Covers '+b.location;
+      popup.append(name,coverage);
+    }
+    const title=(list.length===1?list[0].name:list.length+' mobile services')+' · '+town+' (approximate)';
+    L.marker(point,{icon:businessIcon(true),title}).bindPopup(popup,{maxHeight:210,maxWidth:230}).addTo(pins);
     points.push(point);
   }
-  if (points.length) map.fitBounds(points, {padding:[30,30],maxZoom:13});
+  if (points.length) map.fitBounds(points,{padding:[30,30],maxZoom:mobile?12:13});
   else map.setView([54.5,-3],5);
-  document.getElementById("map-status").textContent = points.length ? points.length + " matching public business locations" : "Our map is growing! New businesses are added as our network grows across the UK. Check back regularly to discover more shops and services in your area.";
+  const counts=[];
+  if (premises) counts.push(premises+' public premises');
+  if (mobile) counts.push(mobile+' mobile service'+(mobile===1?'':'s')+' in '+groups.size+' town'+(groups.size===1?'':'s'));
+  if (mobileCount>mobile) counts.push(towns?'Some mobile towns could not be located uniquely.':'Mobile town markers unavailable. Please try again.');
+  status.textContent=counts.join(' · ') || (matches.length?'These matches have no public map location. See the listings above.':'No matching business markers. Try a different search.');
 }
 let amenityLayer = map ? L.layerGroup().addTo(map) : null;
 let amenityVersion = 0;
@@ -533,7 +596,7 @@ document.getElementById("result-count").textContent = "Choose a category or sear
 </script>
 <footer style="background:#102c42;color:white;text-align:center;padding:25px;">
   <p><a href="beta.html" style="color:#6ee7b7;">Help test Find UK Business before our 2027 launch</a></p>
-  <p style="font-size:13px">Town names adapted from <a style="color:#6ee7b7" href="https://www.geonames.org/">GeoNames</a> via <a style="color:#6ee7b7" href="https://github.com/lutangar/cities.json">cities.json</a> (<a style="color:#6ee7b7" href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>). London service areas are approximate.</p>
+  <p style="font-size:13px">Town names and approximate town centres adapted from <a style="color:#6ee7b7" href="https://www.geonames.org/">GeoNames</a> via <a style="color:#6ee7b7" href="https://github.com/lutangar/cities.json">cities.json</a> (<a style="color:#6ee7b7" href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>). London service areas are approximate.</p>
   <p>Contact us</p>
   <a href="mailto:findukbusiness@gmail.com" style="color:#6ee7b7;">findukbusiness@gmail.com</a>
 <p><a href="privacy.html" style="color:#6ee7b7;">Privacy Policy</a></p>
