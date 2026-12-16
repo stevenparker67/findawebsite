@@ -24,6 +24,22 @@ button:disabled{opacity:.6}
 <p role="status" id="status"></p>
 <main hidden><button id="logout">Sign out</button>
 <button id="refresh">Refresh reviews</button>
+<h2>Local advertising limits</h2>
+<p>Five places per trade per town by default. A mobile business counts once in each matched town. Active listings and pending reservations use places. The 50 founding places per main location are separate.</p>
+<form id="capacity">
+<label>Town or city<input id="cap-town" required maxlength="100" placeholder="Dartford"></label>
+<label>Trade<input id="cap-trade" required maxlength="100" placeholder="Catering"></label>
+<button type="submit">Check places</button>
+<p role="status" id="cap-info"></p>
+<div id="raise-panel" hidden>
+<label>New total places<input id="cap-total" type="number" step="1"></label>
+<button type="button" id="raise-limit">Increase limit</button>
+</div>
+</form>
+<details><summary>Raised limits</summary><p id="raised"></p></details>
+<h2>Free waiting list</h2>
+<p>Applications move up in order when all their areas have room. Refresh reviews after a decision. Contact promoted applicants yourself. No automatic email is sent.</p>
+<div id="waiting"></div>
 <h2>Business applications</h2>
 <p>Check the first town carefully. Spelling determines which group of 50 applies. All online applicants share UK Online. Founding approval starts 12 months free. Paid listings keep their existing payment terms. Decisions are recorded and final here.</p>
 <div id="applications"></div>
@@ -57,15 +73,35 @@ function card(parent,title,details){
  heading.textContent=title;text.textContent=details;el.append(heading,text);byId(parent).append(el);return el;
 }
 function application(row){
- const el=card('applications',row.business_name,[row.business_type,row.location,row.category,row.website,row.email,row.public_phone,row.service_24_hours?'24-hour service':'',row.description].filter(Boolean).join('\n'));
+ const el=card(row.blocked?'waiting':'applications',row.business_name,[row.business_type,row.location,row.category,row.website,row.email,row.public_phone,row.service_24_hours?'24-hour service':'',row.description].filter(Boolean).join('\n'));
  const form=byId('review').content.firstElementChild.cloneNode(true);
  const founding=row.founding_requested!==false;
  const type=document.createElement('strong');
  type.textContent=founding?'Founding Business · 12 months free':'Paid listing · no free allocation';
  el.append(type);
  if(!founding)form.querySelector('option[value=approved]').textContent='Approve paid listing';
+ const unpaid=!founding && row.payment_status!=='paid';
+ const info=document.createElement('p');
+ info.textContent=[row.trade,row.plan,row.created_at?new Date(row.created_at).toLocaleDateString('en-GB'):''].filter(Boolean).join(' · ');
+ el.append(info);
+ if(row.blocked||unpaid){
+  form.querySelector('option[value=approved]').remove();
+  form.querySelectorAll('input[type=checkbox]').forEach(input=>input.parentElement.remove());
+  type.textContent=row.blocked?'Waiting · no checkout':'Reserved · awaiting payment';
+  if(row.blocked){
+   const details=document.createElement('details'),title=document.createElement('summary'),reason=document.createElement('p');
+   title.textContent='Full areas or offer limit';
+   reason.textContent=row.blocked;details.append(title,reason);el.append(details);
+  }else if(row.was_waiting && ['monthly','yearly'].includes(row.plan)){
+   const label=document.createElement('label'),link=document.createElement('input');
+   label.textContent='Place available. Share privately with this applicant only after confirming their chosen plan.';
+   const url=new URL(row.plan==='yearly'?'https://buy.stripe.com/cNicN6cON2Kj0gD4oSdUY01':'https://buy.stripe.com/9B600keWVgB97J55sWdUY00?prefilled_promo_code=WELCOME99');
+   url.searchParams.set('client_reference_id',row.id);
+   link.readOnly=true;link.value=url.href;link.onclick=()=>link.select();label.append(link);el.append(label);
+  }
+ }else if(row.was_waiting) type.textContent+=' · Released from waiting list';
  let photoChecked=null;
- if(row.has_photo){
+ if(row.has_photo && !row.blocked && !unpaid){
   const note=document.createElement('p');
   note.textContent='Loading photo…';
   const label=document.createElement('label');
@@ -99,11 +135,46 @@ function application(row){
   button.disabled=true;
   try{
    await api('/rest/v1/rpc/review_business',{p_id:row.id,p_decision:decision,p_reason:reason,p_identity:checks[0],p_contact:checks[1],p_listing:checks[2]});
-   el.textContent=row.business_name+' — '+decision;
+   el.textContent=row.business_name+' — '+decision+'. Refresh reviews for available places.';
   }catch(error){msg.textContent=error.message==='full'?'All 50 places have been allocated. The application is still pending.':'Decision unconfirmed. Refresh before trying again.';button.disabled=false;}
  };
 }
+const cap=byId('capacity'),panel=byId('raise-panel'),capInfo=byId('cap-info'),total=byId('cap-total');
+let checked=null,capVersion=0;
+function clearCheck(){
+ capVersion++;checked=null;panel.hidden=true;capInfo.textContent='';total.value='';
+}
+for(const id of ['cap-town','cap-trade'])byId(id).oninput=clearCheck;
+cap.onsubmit=async event=>{
+ event.preventDefault();clearCheck();
+ const seq=capVersion;
+ const town=byId('cap-town').value.trim(),trade=byId('cap-trade').value.trim();
+ if(!town||!trade)return;
+ try{
+  const data=await api('/rest/v1/rpc/trade_dashboard',{p_town:town,p_trade:trade,p_limit:null});
+  if(seq!==capVersion)return;
+  checked=data;
+  capInfo.textContent=data.town+' · '+data.trade+' — '+data.taken+' of '+data.places+' places in use. '+data.waiting+' waiting across this area.';
+  total.min=String(data.places+1);total.value=total.min;panel.hidden=false;
+ }catch{if(seq===capVersion)capInfo.textContent='Could not check places. Sign in again.';}
+};
+byId('raise-limit').onclick=async()=>{
+ if(!checked||!total.value||!total.reportValidity())return;
+ const {town,trade,places}=checked,n=Number(total.value);
+ if(!Number.isInteger(n)||n<=places||!confirm('Increase '+trade+' in '+town+' from '+places+' to '+n+' places? This may release waiting applications.'))return;
+ const seq=capVersion;
+ byId('raise-limit').disabled=true;
+ try{
+  await api('/rest/v1/rpc/trade_dashboard',{p_town:town,p_trade:trade,p_limit:n});
+  if(seq!==capVersion)return;
+  clearCheck();capInfo.textContent='Limit raised to '+n+'. Refreshing applications…';
+  await loadReviews();
+  if(token)capInfo.textContent=town+' · '+trade+' now has '+n+' places.';
+ }catch{if(seq===capVersion){clearCheck();capInfo.textContent='Increase unconfirmed. Check places again.';}}
+ finally{byId('raise-limit').disabled=false;}
+};
 function clearSession(){
+ clearCheck();cap.reset();byId('waiting').replaceChildren();byId('raised').replaceChildren();
  version++;token='';main.hidden=true;login.hidden=false;login.reset();
  byId('applications').replaceChildren();byId('reports').replaceChildren();notice.textContent='';
 }
@@ -111,9 +182,12 @@ async function loadReviews(){
  const current=++version;
  notice.textContent='Loading reviews…';
  try{
-  const [rows,reports]=await Promise.all([api('/rest/v1/rpc/listing_review_inbox',{}),api('/rest/v1/beta_feedback?select=town,topic,outcome,comments,created_at&order=created_at.desc&limit=100')]);
+  const [queue,reports]=await Promise.all([api('/rest/v1/rpc/trade_dashboard',{}),api('/rest/v1/beta_feedback?select=town,topic,outcome,comments,created_at&order=created_at.desc&limit=100')]);
   if(current!==version)return;
-  byId('applications').textContent=rows.length?'':'No applications awaiting review here.';
+  const rows=queue.applications;
+  byId('waiting').textContent=rows.some(r=>r.blocked)?'':'Nobody waiting.';
+  byId('raised').textContent=queue.limits.map(r=>r.town+' · '+r.trade+' — '+r.places).join('\n')||'No increases yet.';
+  byId('applications').textContent=rows.some(r=>!r.blocked)?'':'No applications awaiting review here.';
   byId('reports').textContent=reports.length?'':'No feedback yet.';
   rows.forEach(application);
   reports.forEach(row=>card('reports',row.town+' · '+row.topic+' · '+row.outcome,new Date(row.created_at).toLocaleString('en-GB')+'\n'+row.comments));
@@ -139,3 +213,4 @@ byId('refresh').onclick=loadReviews;
 byId('logout').onclick=()=>{api('/auth/v1/logout?scope=local',{}).catch(()=>{});clearSession();};
 window.addEventListener('pagehide',clearSession);
 </script></body></html>
+
