@@ -135,10 +135,16 @@ a { color: #15803d; }
   <option value="yearly">£14.99 per year</option>
 <option value="founding">Founding Business - 12 months FREE (subject to approval)</option>
 </select>
+<aside style="margin:16px 0;padding:14px;background:#eff6ff;border-radius:10px">
+<strong>Local advertising places</strong>
+<p>We start with five places per trade in each town. Active listings and applications under review count towards the limit. We may increase it locally.</p>
+<p>Mobile services need room in every town we match to their coverage. If an area is full, submitting joins the free waiting list. No checkout or charge while waiting. We’ll contact you if a place opens. Approval is still required.</p>
+<p>Online-only businesses are outside the town limit. The separate founding offer is limited to 50 verified businesses per main location.</p>
+</aside>
 <button type="submit">Continue</button>
 
 <p id="message" role="status"></p>
-<p>Submitting this form sends your details for review. Paid plans continue to Stripe checkout. Founding applications do not require payment.</p>
+<p>Submitting this form sends your details for review. Paid plans only continue to Stripe if space is available. Founding applications do not require payment.</p>
 </form>
 </main>
 <script src="service-areas.js?v=1"></script>
@@ -370,15 +376,15 @@ founding_requested: plan === "founding"
 
   try {
     const response = await fetch(
-      databaseUrl + "/rest/v1/businesses",
+      databaseUrl + "/rest/v1/rpc/apply_listing",
       {
         method: "POST",
         headers: {
           "apikey": databaseKey,
           "Content-Type": "application/json",
-          "Prefer": "return=minimal"
+          "Accept": "application/json"
         },
-        body: JSON.stringify(business)
+        body: JSON.stringify({p_data:business,p_plan:plan})
       }
     );
 
@@ -392,6 +398,14 @@ founding_requested: plan === "founding"
       }
       throw new Error("Registration failed");
     }
+const state=await response.json();
+if(state==='waiting'){
+  form.reset();
+  message.textContent='You’re on the free waiting list. No payment has been taken. We’ll contact you if a place becomes available. Please don’t apply again.';
+  message.scrollIntoView({block:'center'});
+  return;
+}
+if(state!=='received') throw Error('Unknown registration result');
 if (business.founding_requested) {
   message.textContent = "Your Founding Business application has been received and is awaiting approval.";
   form.reset();
@@ -418,4 +432,5 @@ window.location.href = paymentUrl.toString();
 <p><a href="privacy.html" style="color:#6ee7b7;">Privacy Policy</a></p><p><a href="terms.html" style="color:#6ee7b7;">Terms and Conditions</a></p></footer>
 </body>
 </html>
+
 
