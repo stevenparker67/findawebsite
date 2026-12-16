@@ -142,10 +142,11 @@ footer {
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="service-areas.js?v=1"></script>
 <script>
-const db = supabase.createClient(
+const [directoryUrl,directoryKey] = [
   "https://ogjavfzcfihsmghxchxi.supabase.co",
   "sb_publishable_95QFqDHmEn2tDFscVXnIUA_vk2GzmaA"
-);
+];
+const db=supabase.createClient(directoryUrl,directoryKey);
 let map, pins;
 if (window.L) {
   map = L.map("business-map").setView([54.5, -3], 5);
@@ -413,6 +414,40 @@ const photoObserver = 'IntersectionObserver' in window ? new IntersectionObserve
   }
 }, {rootMargin:'200px'}) : null;
 let searchVersion = 0;
+// Rotate ties within this page. No account, cookie or advertising plan involved.
+const rotations=new Map(),recentClicks=new Map();
+function rotateMatches(rows,keyword,location,normalize,query){
+ const groups=new Map();
+ for(const b of rows){
+   const name=normalize(b.name),category=normalize(b.category);
+   const relevance=!keyword?0:name===keyword?4:category===keyword?3:
+     name.includes(keyword)||category.includes(keyword)?2:1;
+   const local=!location||isOnlineBusiness(b)?0:
+     b.location.toLowerCase().split(/[,;\n]/).some(s=>s.trim()===location)?2:1;
+   const rank=relevance*3+local;
+   if(!groups.has(rank))groups.set(rank,[]);
+   groups.get(rank).push(b);
+ }
+ let at=0;
+ for(const rank of [...groups.keys()].sort((a,b)=>b-a)){
+   const group=groups.get(rank),key=query+'|'+rank;
+   group.sort((a,b)=>String(a.id||a.name).localeCompare(String(b.id||b.name)));
+   const start=rotations.get(key)??Math.floor(Math.random()*group.length);
+   rotations.set(key,(start+1)%group.length);
+   for(let j=0;j<group.length;j++)rows[at++]=group[(start+j)%group.length];
+ }
+}
+function recordWebsiteClick(id){
+ if(!id)return;
+ const now=Date.now();
+ if(now-(recentClicks.get(id)||0)<3000)return;
+ recentClicks.set(id,now);
+ fetch(directoryUrl+'/rest/v1/rpc/website_click',{
+  method:'POST',headers:{apikey:directoryKey,'Content-Type':'application/json'},
+  body:JSON.stringify({p_id:id}),keepalive:true,referrerPolicy:'no-referrer'
+ }).catch(()=>{});
+}
+
 async function searchBusinesses() {
   photoObserver?.disconnect();
   const currentSearch = ++searchVersion;
@@ -428,7 +463,7 @@ const covers = window.serviceAreas?.matcher(location) ||
     (value => value.toLowerCase().split(/[,;\n]+/).some(area => area.trim() === location));
 const { data, error } = await db
   .from("businesses")
-  .select("business_name, website, category, location, description, image_url, founding_business, business_type, map_latitude, map_longitude, public_phone, service_24_hours")
+  .select("id, business_name, website, category, location, description, image_url, founding_business, business_type, map_latitude, map_longitude, public_phone, service_24_hours")
   .eq("approved", true);
   if (currentSearch !== searchVersion) return;
   document.getElementById("results").setAttribute("aria-busy", "false");
@@ -455,6 +490,7 @@ const { data, error } = await db
     (!location || isOnlineBusiness(b) || (b.business_type === "mobile" ? covers(b.location) : b.location.toLowerCase().includes(location)))
   );
 
+  rotateMatches(matches,keyword,location,normalizeSearch,JSON.stringify([keyword,location,radius,only24,selectedCategory,selectedShopping,selectedMotoring]));
   updateMap(matches);
   const results = document.getElementById("results");
 results.replaceChildren();
@@ -474,7 +510,11 @@ if (!matches.length) {
   results.appendChild(empty);
 }
 
-matches.forEach(b => {
+let shown=0;
+function showBatch(){
+ const batch=matches.slice(shown,shown+5);
+ shown+=batch.length;
+ batch.forEach(b => {
   const card = document.createElement("div");
   card.className = "business";
 
@@ -538,6 +578,8 @@ if (b.founding_business === true) {
       link.target = "_blank";
       link.rel = "noopener noreferrer";
       link.textContent = "Visit website";
+      link.addEventListener('click',()=>recordWebsiteClick(b.id));
+      link.addEventListener('auxclick',e=>{if(e.button===1)recordWebsiteClick(b.id)});
       card.appendChild(link);
     }
   } catch {}
@@ -581,6 +623,20 @@ if (b.founding_business === true) {
   }
   results.appendChild(card);
 });
+ if(shown<matches.length){
+   const more=document.createElement('button');
+   more.type='button';
+   more.textContent='Show more businesses ('+(matches.length-shown)+' remaining)';
+   more.onclick=()=>{
+     const last=more.previousElementSibling;
+     more.remove();showBatch();
+     const next=last.nextElementSibling;
+     next.tabIndex=-1;next.focus({preventScroll:true});
+   };
+   results.appendChild(more);
+ }
+}
+showBatch();
 }
 
 for (const id of ["keyword", "location"]) {
@@ -603,4 +659,5 @@ document.getElementById("result-count").textContent = "Choose a category or sear
 <p><a href="terms.html" style="color:#6ee7b7;">Terms and Conditions</a></p></footer>
 </body>
 </html>
+
 
