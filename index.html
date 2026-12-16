@@ -341,8 +341,16 @@ document.querySelectorAll("[data-shopping]").forEach(button => button.addEventLi
   document.querySelectorAll("[data-shopping]").forEach(b => b.setAttribute("aria-pressed", String(b === button)));
   searchBusinesses();
 }));
+const photoObserver = 'IntersectionObserver' in window ? new IntersectionObserver(entries => {
+  for (const entry of entries) {
+    if (!entry.isIntersecting) continue;
+    photoObserver.unobserve(entry.target);
+    if (entry.target.isConnected) entry.target.loadListingPhoto();
+  }
+}, {rootMargin:'200px'}) : null;
 let searchVersion = 0;
 async function searchBusinesses() {
+  photoObserver?.disconnect();
   const currentSearch = ++searchVersion;
   document.getElementById("result-count").textContent = "Searching businesses…";
   document.getElementById("results").setAttribute("aria-busy", "true");
@@ -404,7 +412,24 @@ matches.forEach(b => {
   const card = document.createElement("div");
   card.className = "business";
 
-  if (b.image) {
+  if (/^photo:[0-9a-f-]{36}$/i.test(b.image || '')) {
+    const img = new Image();
+    img.alt = b.name + ' business photo';
+    img.style.cssText = 'display:block;width:100%;height:200px;object-fit:contain;border-radius:12px;';
+    img.onerror = () => img.remove();
+    card.appendChild(img);
+    const showPhoto = async () => {
+      try {
+        const { data, error } = await db.from('businesses').select('photo_jpeg')
+          .eq('id', b.image.slice(6)).eq('approved',true).maybeSingle();
+        if (error || !data?.photo_jpeg) throw Error();
+        img.src = 'data:image/jpeg;base64,' + data.photo_jpeg;
+      } catch { img.remove(); }
+    };
+    if (photoObserver) photoObserver.observe(img);
+    else showPhoto();
+    img.loadListingPhoto = showPhoto;
+  } else if (b.image) {
     try {
       const url = new URL(b.image, document.baseURI);
       if (["https:", "http:"].includes(url.protocol)) {
@@ -511,3 +536,4 @@ document.getElementById("result-count").textContent = "Choose a category or sear
 <p><a href="terms.html" style="color:#6ee7b7;">Terms and Conditions</a></p></footer>
 </body>
 </html>
+
