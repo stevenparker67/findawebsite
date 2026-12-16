@@ -59,6 +59,8 @@ button {
   font-size: 17px;
   margin-top: 22px;
 }
+#business-picture::file-selector-button { padding:12px; border:0; background:#102b46; color:white; border-radius:7px; margin-right:8px; }
+#photo-status { font-weight:bold; line-height:1.45; }
 a { color: #15803d; }
 </style>
 </head>
@@ -121,8 +123,8 @@ a { color: #15803d; }
 <p style="font-size:14px;">Only enter a number you agree to publish for customer calls.</p>
 <label><input id="service-24" type="checkbox" style="width:auto;"> Available 24 hours, every day</label>
 <label for="business-picture">Business photo (optional)</label>
-<p id="photo-info">Choose one JPG, PNG or WebP up to 12 MB. Use a photo you have permission to publish. Leave out private details. We resize it on your device and show it publicly only when your listing goes live.</p>
-<input id="business-picture" type="file" accept="image/jpeg,image/png,image/webp" aria-describedby="photo-info photo-status">
+<p id="photo-info">Choose a photo up to 20 MB. JPG, PNG and WebP work on most phones. HEIC and AVIF depend on your browser. Use a photo you have permission to publish. Leave out private details. We resize it on your device and show it publicly only when your listing goes live.</p>
+<input id="business-picture" type="file" accept="image/*" aria-describedby="photo-info photo-status">
 <p id="photo-status" role="status"></p>
 <img id="photo-preview" hidden alt="Your listing photo preview" style="width:100%;max-height:260px;object-fit:contain;border-radius:12px">
 <button type="button" id="remove-photo" hidden style="background:#102b46">Remove photo</button>
@@ -153,6 +155,24 @@ const removePhoto = document.getElementById('remove-photo');
 const photoStatus = document.getElementById('photo-status');
 const submitRegistration = form.querySelector('[type=submit]');
 let photoVersion = 0, photoData = null;
+// Some phone browsers include EXIF or comments even after canvas export.
+// Remove optional metadata from our own JPEG before sending it for validation.
+function listingJpeg(encoded) {
+  const bytes=atob(encoded);
+  if (!bytes.startsWith('\xff\xd8')) throw Error();
+  let out=bytes.slice(0,2), pos=2;
+  while(pos+4<=bytes.length) {
+    if(bytes.charCodeAt(pos)!==255) throw Error();
+    const marker=bytes.charCodeAt(pos+1);
+    if(marker===218) return btoa(out+bytes.slice(pos));
+    const length=bytes.charCodeAt(pos+2)*256+bytes.charCodeAt(pos+3);
+    const next=pos+2+length;
+    if(length<2 || next>bytes.length) throw Error();
+    if(!(marker>=224 && marker<=239) && marker!==254) out+=bytes.slice(pos,next);
+    pos=next;
+  }
+  throw Error();
+}
 function clearPhoto() {
   photoVersion++;
   picker.value = '';
@@ -174,18 +194,28 @@ picker.addEventListener('change', async () => {
   removePhoto.hidden = false;
   photoStatus.textContent = 'Preparing your photo…';
   let source;
+  let problem = "This photo could not be opened. Try a JPG or PNG, or choose a cropped screenshot of the photo.";
   try {
-    if (!['image/jpeg','image/png','image/webp'].includes(file.type) || file.size > 12*1024*1024)
+    if (file.size > 20*1024*1024) {
+      problem='This photo is over 20 MB. Choose a smaller photo or a cropped screenshot.';
       throw Error();
-    const header = new Uint8Array(await file.slice(0,12).arrayBuffer());
+    }
+    const header = new Uint8Array(await file.slice(0,32).arrayBuffer());
     const signature = String.fromCharCode(...header);
+    const phoneFormat=signature.slice(4,8)==='ftyp' &&
+      /^(heic|heix|hevc|hevx|mif1|msf1|avif|avis)$/.test(signature.slice(8,12));
     if (!(signature.startsWith('\xff\xd8\xff') || signature.startsWith('\x89PNG\r\n\x1a\n') ||
-        (signature.startsWith('RIFF') && signature.endsWith('WEBP')))) throw Error();
+        (signature.startsWith('RIFF') && signature.slice(8,12)==='WEBP') || phoneFormat)) throw Error();
+    if (phoneFormat) problem='Your browser could not open this phone photo. Save it as a JPG or use a cropped screenshot.';
     source = URL.createObjectURL(file);
     const image = new Image();
-    image.src = source;
-    await image.decode();
+    await new Promise((resolve,reject)=>{
+      image.onload=resolve;
+      image.onerror=reject;
+      image.src=source;
+    });
     if (version !== photoVersion) return;
+    problem='This photo is too large to resize here. Try a smaller photo or a cropped screenshot.';
     if (!image.naturalWidth || image.naturalWidth*image.naturalHeight > 64000000) throw Error();
     const canvas = document.createElement('canvas');
     for (const [size,quality] of [[960,.82],[800,.75],[640,.68],[480,.60],[360,.55]]) {
@@ -197,9 +227,11 @@ picker.addEventListener('change', async () => {
       ctx.fillRect(0,0,canvas.width,canvas.height);
       ctx.drawImage(image,0,0,canvas.width,canvas.height);
       const jpeg = canvas.toDataURL('image/jpeg',quality);
-      if (jpeg.startsWith('data:image/jpeg;base64,') && jpeg.length-23 <= 131072) {
-        photoData = jpeg.slice(23);
-        preview.src = jpeg;
+      if (!jpeg.startsWith('data:image/jpeg;base64,')) continue;
+      const encoded=listingJpeg(jpeg.slice(23));
+      if (encoded.length <= 131072) {
+        photoData = encoded;
+        preview.src = 'data:image/jpeg;base64,'+encoded;
         preview.hidden = false;
         photoStatus.textContent = 'Photo ready · '+canvas.width+' × '+canvas.height+' · '+Math.ceil(photoData.length*0.75/1024)+' KB';
         submitRegistration.disabled = false;
@@ -210,7 +242,7 @@ picker.addEventListener('change', async () => {
   } catch {
     if (version === photoVersion) {
       picker.value = '';
-      photoStatus.textContent = 'Choose a smaller JPG, PNG or WebP (up to 12 MB), or press Remove photo to continue without one.';
+      photoStatus.textContent = problem+' To continue without a photo, press Remove photo.';
     }
   } finally {
     if (source) URL.revokeObjectURL(source);
@@ -352,7 +384,10 @@ founding_requested: plan === "founding"
 
     if (!response.ok) {
       if (photoData && response.status===400) {
-        message.textContent = "Registration wasn’t saved. Try another photo or remove it and try again.";
+        const detail=await response.json().catch(()=>({}));
+        message.textContent = /JPEG|photo|frame/i.test(detail?.message || '') ?
+          "The server couldn’t accept this photo. Try a cropped screenshot or remove the photo and submit again." :
+          "Registration wasn’t saved. Check your listing details and try again.";
         return;
       }
       throw new Error("Registration failed");
