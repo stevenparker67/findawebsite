@@ -33,6 +33,12 @@ ol{padding-left:1.3rem}
 li::marker{font-weight:bold;color:#09634d}
 footer.wrap{border-top:1px solid #c8d7df;padding:1.5rem 0;font-size:.95rem}
 @media(max-width:760px){.intro .wrap,.lower{grid-template-columns:1fr;gap:1.6rem}.lower{padding:1.5rem 0}}
+label{display:block;font-weight:650;margin:1rem 0 .3rem}
+input:not([type=checkbox]),select,textarea,button{box-sizing:border-box;font:inherit;width:100%;padding:.7rem;border:1px solid #7990a3;border-radius:.5rem;background:white;color:#102b46}
+button{margin-top:1rem;background:#102b46;color:white;cursor:pointer;font-weight:700}
+button:disabled{opacity:.6}
+[role=status]{font-weight:650;overflow-wrap:anywhere}
+[hidden]{display:none!important}
 </style>
 </head>
 <body>
@@ -53,10 +59,48 @@ footer.wrap{border-top:1px solid #c8d7df;padding:1.5rem 0;font-size:.95rem}
 <ol><li><a href="index.html#map-heading">Open the map</a> and zoom in on a town you know.</li>
 <li>Choose <b>Pharmacies</b> and press <b>Find essential places in this map area</b>. Tap a blue marker. Does it look right?</li>
 <li>Go back to the top and tap <b>UK Online</b>. Can you open a business website?</li></ol>
-<p>That’s it. Tell the person who invited you which town you tried and what worked or went wrong. Leave out your exact address and any personal details.</p>
-<p>No sign-up required. This page doesn’t collect your answers.</p></section>
+<h2>How did it go?</h2>
+<form id="feedback">
+<label for="town">Town or city you tested</label>
+<input id="town" name="town" minlength="2" maxlength="80" required placeholder="e.g. Edinburgh" autocomplete="off">
+<label for="topic">What did you try?</label>
+<select id="topic" name="topic" required><option value="">Choose a feature</option><option value="map">Essential places map</option><option value="online">UK Online</option><option value="search">Business search</option><option value="registration">Business registration</option><option value="other">Something else</option></select>
+<label for="outcome">Your experience</label>
+<select id="outcome" name="outcome" required><option value="">Choose an answer</option><option value="worked">It worked</option><option value="problem">Something went wrong</option><option value="suggestion">I have a suggestion</option></select>
+<label for="comments">Details (optional if it worked)</label>
+<p id="hint">Please leave out names, exact addresses, contact details and health information.</p>
+<textarea id="comments" name="comments" rows="4" maxlength="600" aria-describedby="hint"></textarea>
+<p>Your feedback goes privately to Find UK Business for review. <a href="privacy.html">Privacy policy</a></p>
+<button>Send feedback</button>
+</form><p id="result" role="status"></p>
+<script>
+const databaseUrl = "https://ogjavfzcfihsmghxchxi.supabase.co";
+const databaseKey = "sb_publishable_95QFqDHmEn2tDFscVXnIUA_vk2GzmaA";
+const form=document.getElementById('feedback');
+const result=document.getElementById('result');
+const send=form.querySelector('button');
+form.addEventListener('submit',async event=>{
+ event.preventDefault();
+ if(send.disabled)return;
+ const body=Object.fromEntries(new FormData(form));
+ for(const key in body)body[key]=body[key].trim();
+ if(body.town.length<2){result.textContent='Enter the town or city you tested.';return;}
+ if(body.outcome!=='worked'&&!body.comments){result.textContent='Please describe the issue or suggestion.';return;}
+ send.disabled=true;
+ result.textContent='Sending…';
+ try{
+  const response=await fetch(databaseUrl+'/rest/v1/beta_feedback',{method:'POST',headers:{apikey:databaseKey,'Content-Type':'application/json',Prefer:'return=minimal'},body:JSON.stringify(body),signal:AbortSignal.timeout(15000)});
+  if(!response.ok)throw Error();
+  form.reset();form.hidden=true;
+  result.textContent='Thank you! Your feedback has been received.';
+ }catch{
+  result.textContent='We couldn’t confirm receipt. Your answers are still here. Please try again.';
+  send.disabled=false;
+ }
+});
+</script></section>
 <article id="business"><h2>Own a business?</h2>
-<p>Apply for 12 months of free advertising as a Founding Business. Places are limited and applications need approval.</p>
+<p>Apply for 12 months of free advertising as a Founding Business. The first 50 verified businesses in each location can qualify. Mobile services count towards their first town. Online businesses share one UK Online allocation. Approval is required.</p>
 <p>The application below is for the free offer only. No card required.</p>
 <nav><a class="btn" href="register.html?plan=founding">Advertise your business</a></nav></article>
 </div>
