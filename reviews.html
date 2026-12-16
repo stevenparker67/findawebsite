@@ -24,8 +24,8 @@ button:disabled{opacity:.6}
 <p role="status" id="status"></p>
 <main hidden><button id="logout">Sign out</button>
 <button id="refresh">Refresh reviews</button>
-<h2>Founding applications</h2>
-<p>Check the first town carefully. Spelling determines which group of 50 applies. All online applicants share UK Online. Approval starts 12 months free. Decisions are recorded and final here.</p>
+<h2>Business applications</h2>
+<p>Check the first town carefully. Spelling determines which group of 50 applies. All online applicants share UK Online. Founding approval starts 12 months free. Paid listings keep their existing payment terms. Decisions are recorded and final here.</p>
 <div id="applications"></div>
 <h2>Latest feedback</h2><p>Showing up to 100 recent reports.</p>
 <div id="reports"></div></main>
@@ -59,6 +59,32 @@ function card(parent,title,details){
 function application(row){
  const el=card('applications',row.business_name,[row.business_type,row.location,row.category,row.website,row.email,row.public_phone,row.service_24_hours?'24-hour service':'',row.description].filter(Boolean).join('\n'));
  const form=byId('review').content.firstElementChild.cloneNode(true);
+ const founding=row.founding_requested!==false;
+ const type=document.createElement('strong');
+ type.textContent=founding?'Founding Business · 12 months free':'Paid listing · no free allocation';
+ el.append(type);
+ if(!founding)form.querySelector('option[value=approved]').textContent='Approve paid listing';
+ let photoChecked=null;
+ if(row.has_photo){
+  const note=document.createElement('p');
+  note.textContent='Loading photo…';
+  const label=document.createElement('label');
+  photoChecked=document.createElement('input');
+  photoChecked.type='checkbox';
+  photoChecked.disabled=true;
+  label.append(photoChecked,' Photo checked and suitable for public display');
+  el.append(note,label);
+  api('/rest/v1/businesses?select=photo_jpeg&id=eq.'+encodeURIComponent(row.id)).then(async rows=>{
+   if(!rows[0]?.photo_jpeg)throw Error();
+   const img=new Image();
+   img.alt='Proposed photo for '+row.business_name;
+   img.style.cssText='display:block;width:100%;max-height:350px;object-fit:contain;border-radius:12px;margin-top:14px';
+   img.src='data:image/jpeg;base64,'+rows[0].photo_jpeg;
+   await img.decode();
+   note.replaceWith(img);
+   photoChecked.disabled=false;
+  }).catch(()=>{note.textContent='Photo unavailable. Refresh reviews to retry before approval.';});
+ }
  el.append(form);
  form.onsubmit=async event=>{
   event.preventDefault();
@@ -68,7 +94,8 @@ function application(row){
   if(button.disabled)return;
   if(!reason){msg.textContent='Enter a reason.';return;}
   if(decision==='approved'&&!checks.every(Boolean)){msg.textContent='Complete all three checks before approval.';return;}
-  if(!confirm((decision==='approved'?'Approve 12 months free for ':'Reject ')+row.business_name+'?'))return;
+  if(decision==='approved' && photoChecked && (photoChecked.disabled||!photoChecked.checked)){msg.textContent='View and check the photo before approving.';return;}
+  if(!confirm((decision==='approved'?(founding?'Approve 12 months free for ':'Approve paid listing for '):'Reject ')+row.business_name+'?'))return;
   button.disabled=true;
   try{
    await api('/rest/v1/rpc/review_business',{p_id:row.id,p_decision:decision,p_reason:reason,p_identity:checks[0],p_contact:checks[1],p_listing:checks[2]});
@@ -84,9 +111,9 @@ async function loadReviews(){
  const current=++version;
  notice.textContent='Loading reviews…';
  try{
-  const [rows,reports]=await Promise.all([api('/rest/v1/rpc/founding_inbox',{}),api('/rest/v1/beta_feedback?select=town,topic,outcome,comments,created_at&order=created_at.desc&limit=100')]);
+  const [rows,reports]=await Promise.all([api('/rest/v1/rpc/listing_review_inbox',{}),api('/rest/v1/beta_feedback?select=town,topic,outcome,comments,created_at&order=created_at.desc&limit=100')]);
   if(current!==version)return;
-  byId('applications').textContent=rows.length?'':'No pending founding applications.';
+  byId('applications').textContent=rows.length?'':'No applications awaiting review here.';
   byId('reports').textContent=reports.length?'':'No feedback yet.';
   rows.forEach(application);
   reports.forEach(row=>card('reports',row.town+' · '+row.topic+' · '+row.outcome,new Date(row.created_at).toLocaleString('en-GB')+'\n'+row.comments));
