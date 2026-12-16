@@ -24,6 +24,30 @@ button:disabled{opacity:.6}
 <p role="status" id="status"></p>
 <main hidden><button id="logout">Sign out</button>
 <button id="refresh">Refresh reviews</button>
+<details id="management" style="margin-top:1rem">
+<summary style="cursor:pointer;font-size:1.2rem;font-weight:700">Manage listings &amp; website clicks</summary>
+<p>Approved listings. Clicks count taps on “Visit website” from search results. Repeat taps and automated activity can affect totals. These are not unique visitors or confirmed visits.</p>
+<p id="edit-status" role="status"></p>
+<div id="listings"></div>
+<form id="editor" hidden>
+<h2>Edit public listing</h2><p id="locked"></p>
+<label>Business name<input id="edit-name" maxlength="150" required></label>
+<label>Website<input id="edit-site" type="url" maxlength="2048" required></label>
+<label>Description<textarea id="edit-desc" rows="5" maxlength="500" required></textarea></label>
+<label>Public phone<input id="edit-phone" type="tel" maxlength="25"></label>
+<label><input type="checkbox" id="edit-open"> 24-hour service</label>
+<p id="existing"></p>
+<label id="delete-option"><input type="checkbox" id="delete-picture"> Delete existing picture on save</label>
+<label for="business-picture">Replacement photo (optional)</label>
+<p id="photo-info">Choose a photo up to 20 MB. JPG, PNG and WebP work on most phones. HEIC and AVIF depend on your browser. Use a photo you have permission to publish. Leave out private details. We resize it on your device and show it publicly only when your listing goes live.</p>
+<input id="business-picture" type="file" accept="image/*" aria-describedby="photo-info photo-status">
+<p id="photo-status" role="status"></p>
+<img id="photo-preview" hidden alt="Your listing photo preview" style="width:100%;max-height:260px;object-fit:contain;border-radius:12px">
+<button type="button" id="remove-photo" hidden style="background:#102b46">Remove photo selection</button>
+<button type="submit">Save public changes</button>
+<button type="button" id="cancel-edit" style="background:#e2edf1;color:#102b46">Cancel</button>
+<p role="status" id="edit-error"></p>
+</form></details>
 <h2>Local advertising limits</h2>
 <p>Five places per trade per town by default. A mobile business counts once in each matched town. Active listings and pending reservations use places. The 50 founding places per main location are separate.</p>
 <form id="capacity">
@@ -52,6 +76,7 @@ button:disabled{opacity:.6}
 <label>Reason for decision<textarea required maxlength="2000" name="reason"></textarea></label>
 <label>Decision<select required name="decision"><option value="">Choose a decision</option><option value="approved">Approve 12 months free</option><option value="rejected">Reject application</option></select></label>
 <button>Record decision</button><p role="status"></p></form></template>
+<script src="listing-photo.js?v=1"></script>
 <script>
 const databaseUrl = "https://ogjavfzcfihsmghxchxi.supabase.co";
 const databaseKey = "sb_publishable_95QFqDHmEn2tDFscVXnIUA_vk2GzmaA";
@@ -173,7 +198,83 @@ byId('raise-limit').onclick=async()=>{
  }catch{if(seq===capVersion){clearCheck();capInfo.textContent='Increase unconfirmed. Check places again.';}}
  finally{byId('raise-limit').disabled=false;}
 };
+const management=byId('management'),editor=byId('editor'),listings=byId('listings'),editStatus=byId('edit-status');
+const replacement=listingPhoto(editor);
+let editRow=null,requestNumber=0;
+function resetManagement(){
+ requestNumber++;editRow=null;editor.reset();byId('locked').textContent='';byId('existing').textContent='';editor.hidden=true;
+ editor.querySelectorAll('input,button,textarea').forEach(el=>el.disabled=false);
+ byId('edit-error').textContent='';listings.replaceChildren();listings.hidden=false;editStatus.textContent='';
+}
+function renderListings(rows){
+ listings.replaceChildren();
+ if(!rows.length)editStatus.textContent='No approved listings.';
+ for(const row of rows){
+  const box=card('listings',row.business_name,[row.location,row.category,
+    'Website clicks in the last 30 days · '+row.recent,'All time · '+row.clicks].join('\n'));
+  const button=document.createElement('button');
+  button.textContent='Edit listing';
+  button.onclick=()=>{
+   editRow=row;listings.hidden=true;editor.hidden=false;editStatus.textContent='';
+   byId('locked').textContent=[row.category,row.location].join(' · ')+'\nTrade and area are fixed to protect local limits.';
+   byId('edit-name').value=row.business_name;
+   byId('edit-site').value=row.website||'';
+   byId('edit-desc').value=row.description||'';
+   byId('edit-phone').value=row.public_phone||'';
+   byId('edit-open').checked=!!row.service_24_hours;
+   byId('existing').textContent=row.has_photo?'Current picture stays unless you replace or delete it.':'No current picture.';
+   byId('delete-option').hidden=!row.has_photo;
+   editor.scrollIntoView({block:'start'});
+  };
+  box.append(button);
+ }
+}
+async function loadListings(){
+ const n=++requestNumber;
+ editStatus.textContent='Loading listings…';
+ try{
+  const rows=await api('/rest/v1/rpc/manage_listings',{});
+  if(n!==requestNumber)return;
+  editStatus.textContent='';renderListings(rows);
+ }catch{if(n===requestNumber)editStatus.textContent='Could not load listings. Press Refresh reviews to try again.'}
+}
+management.ontoggle=()=>{if(management.open&&!editRow&&token)loadListings()};
+byId('cancel-edit').onclick=()=>{
+ editor.reset();editRow=null;editor.hidden=true;listings.hidden=false;byId('edit-error').textContent='';
+ management.scrollIntoView();
+};
+editor.onsubmit=async e=>{
+ e.preventDefault();
+ if(!editRow||editor.querySelector('[type=submit]').disabled)return;
+ const msg=byId('edit-error');
+ const change={id:editRow.id,revision:editRow.revision,business_name:byId('edit-name').value.trim(),
+  website:byId('edit-site').value.trim(),description:byId('edit-desc').value.trim(),
+  public_phone:byId('edit-phone').value.trim()||null,service_24_hours:byId('edit-open').checked};
+ if(!/^https?:\/\//i.test(change.website)){msg.textContent='Use a website starting with https:// or http://';return}
+ if(change.public_phone&&!/^[+0-9][0-9 ()-]{6,24}$/.test(change.public_phone)){msg.textContent='Check the public phone number.';return}
+ if(byId('delete-picture').checked){
+  if(replacement.data){msg.textContent='Untick Delete existing picture to save the replacement.';return}
+  change.photo_jpeg=null;
+ }else if(replacement.data)change.photo_jpeg=replacement.data;
+ if(!confirm('Publish these changes to '+editRow.business_name+'?'))return;
+ const n=++requestNumber;
+ editor.querySelectorAll('input,button,textarea').forEach(el=>el.disabled=true);
+ msg.textContent='Saving…';
+ try{
+  const rows=await api('/rest/v1/rpc/manage_listings',{p_edit:change});
+  if(n!==requestNumber)return;
+  resetManagement();renderListings(rows);
+  editStatus.textContent='Saved changes to '+change.business_name+'.';
+  management.scrollIntoView();
+ }catch{
+  if(n!==requestNumber)return;
+  editor.querySelectorAll('input,button,textarea').forEach(el=>el.disabled=false);
+  msg.textContent='Save could not be confirmed. Refresh reviews and check the listing before trying again.';
+ }
+};
+
 function clearSession(){
+ resetManagement();
  clearCheck();cap.reset();byId('waiting').replaceChildren();byId('raised').replaceChildren();
  version++;token='';main.hidden=true;login.hidden=false;login.reset();
  byId('applications').replaceChildren();byId('reports').replaceChildren();notice.textContent='';
@@ -192,6 +293,7 @@ async function loadReviews(){
   rows.forEach(application);
   reports.forEach(row=>card('reports',row.town+' · '+row.topic+' · '+row.outcome,new Date(row.created_at).toLocaleString('en-GB')+'\n'+row.comments));
   main.hidden=false;login.hidden=true;notice.textContent='';
+  resetManagement();if(management.open)loadListings();
  }catch{
   if(current!==version)return;
   clearSession();notice.textContent='Unable to load private reviews. Check administrator access and sign in again.';
@@ -213,4 +315,5 @@ byId('refresh').onclick=loadReviews;
 byId('logout').onclick=()=>{api('/auth/v1/logout?scope=local',{}).catch(()=>{});clearSession();};
 window.addEventListener('pagehide',clearSession);
 </script></body></html>
+
 
