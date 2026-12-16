@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en-GB"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<title>Private reviews | Find UK Business</title>
+<style>
+body{margin:auto;max-width:720px;padding:1rem;font:1rem/1.5 system-ui;background:#f4f8fa;color:#102b46}
+article,form{background:white;border-radius:1rem;padding:1.2rem;margin-bottom:1rem;overflow-wrap:anywhere}
+article form{padding:0}p{white-space:pre-wrap}
+label{display:block;font-weight:650;margin:1rem 0 .3rem}
+input:not([type=checkbox]),select,textarea,button{box-sizing:border-box;font:inherit;width:100%;padding:.7rem;border:1px solid #7990a3;border-radius:.5rem;background:white;color:#102b46}
+button{margin-top:1rem;background:#102b46;color:white;cursor:pointer;font-weight:700}
+button:disabled{opacity:.6}
+[role=status]{font-weight:650;overflow-wrap:anywhere}
+[hidden]{display:none!important}
+</style></head>
+<body>
+<h1>Find UK Business</h1>
+<form id="login"><h2>Administrator sign-in</h2>
+<label for="email">Email</label><input type="email" id="email" required autocomplete="username">
+<label for="password">Password</label><input type="password" id="password" required autocomplete="current-password">
+<button>Sign in</button></form>
+<p role="status" id="status"></p>
+<main hidden><button id="logout">Sign out</button>
+<button id="refresh">Refresh reviews</button>
+<h2>Founding applications</h2>
+<p>Check the first town carefully. Spelling determines which group of 50 applies. All online applicants share UK Online. Approval starts 12 months free. Decisions are recorded and final here.</p>
+<div id="applications"></div>
+<h2>Latest feedback</h2><p>Showing up to 100 recent reports.</p>
+<div id="reports"></div></main>
+<template id="review"><form>
+<label><input type="checkbox" name="identity"> UK business identity verified</label>
+<label><input type="checkbox" name="contact"> Contact verified</label>
+<label><input type="checkbox" name="listing"> Listing and location checked</label>
+<label>Reason for decision<textarea required maxlength="2000" name="reason"></textarea></label>
+<label>Decision<select required name="decision"><option value="">Choose a decision</option><option value="approved">Approve 12 months free</option><option value="rejected">Reject application</option></select></label>
+<button>Record decision</button><p role="status"></p></form></template>
+<script>
+const databaseUrl = "https://ogjavfzcfihsmghxchxi.supabase.co";
+const databaseKey = "sb_publishable_95QFqDHmEn2tDFscVXnIUA_vk2GzmaA";
+const byId=id=>document.getElementById(id);
+const main=document.querySelector('main'),login=byId('login'),notice=byId('status');
+let token='',version=0;
+async function api(path,data){
+ const headers={apikey:databaseKey,'Content-Type':'application/json'};
+ if(token)headers.Authorization='Bearer '+token;
+ const response=await fetch(databaseUrl+path,{headers,method:data?'POST':'GET',body:JSON.stringify(data),cache:'no-store',signal:AbortSignal.timeout(15000)});
+ if(!response.ok){
+  const issue=await response.json().catch(()=>({}));
+  throw Error(issue.message?.startsWith('All 50 founding')?'full':'failed');
+ }
+ return response.status===204?null:response.json();
+}
+function card(parent,title,details){
+ const el=document.createElement('article'),heading=document.createElement('h3'),text=document.createElement('p');
+ heading.textContent=title;text.textContent=details;el.append(heading,text);byId(parent).append(el);return el;
+}
+function application(row){
+ const el=card('applications',row.business_name,[row.business_type,row.location,row.category,row.website,row.email,row.public_phone,row.service_24_hours?'24-hour service':'',row.description].filter(Boolean).join('\n'));
+ const form=byId('review').content.firstElementChild.cloneNode(true);
+ el.append(form);
+ form.onsubmit=async event=>{
+  event.preventDefault();
+  const values=new FormData(form),decision=values.get('decision'),reason=values.get('reason').trim();
+  const checks=['identity','contact','listing'].map(key=>values.has(key));
+  const msg=form.querySelector('p'),button=form.querySelector('button');
+  if(button.disabled)return;
+  if(!reason){msg.textContent='Enter a reason.';return;}
+  if(decision==='approved'&&!checks.every(Boolean)){msg.textContent='Complete all three checks before approval.';return;}
+  if(!confirm((decision==='approved'?'Approve 12 months free for ':'Reject ')+row.business_name+'?'))return;
+  button.disabled=true;
+  try{
+   await api('/rest/v1/rpc/review_business',{p_id:row.id,p_decision:decision,p_reason:reason,p_identity:checks[0],p_contact:checks[1],p_listing:checks[2]});
+   el.textContent=row.business_name+' — '+decision;
+  }catch(error){msg.textContent=error.message==='full'?'All 50 places have been allocated. The application is still pending.':'Decision unconfirmed. Refresh before trying again.';button.disabled=false;}
+ };
+}
+function clearSession(){
+ version++;token='';main.hidden=true;login.hidden=false;login.reset();
+ byId('applications').replaceChildren();byId('reports').replaceChildren();notice.textContent='';
+}
+async function loadReviews(){
+ const current=++version;
+ notice.textContent='Loading reviews…';
+ try{
+  const [rows,reports]=await Promise.all([api('/rest/v1/rpc/founding_inbox',{}),api('/rest/v1/beta_feedback?select=town,topic,outcome,comments,created_at&order=created_at.desc&limit=100')]);
+  if(current!==version)return;
+  byId('applications').textContent=rows.length?'':'No pending founding applications.';
+  byId('reports').textContent=reports.length?'':'No feedback yet.';
+  rows.forEach(application);
+  reports.forEach(row=>card('reports',row.town+' · '+row.topic+' · '+row.outcome,new Date(row.created_at).toLocaleString('en-GB')+'\n'+row.comments));
+  main.hidden=false;login.hidden=true;notice.textContent='';
+ }catch{
+  if(current!==version)return;
+  clearSession();notice.textContent='Unable to load private reviews. Check administrator access and sign in again.';
+ }
+}
+login.onsubmit=async event=>{
+ event.preventDefault();
+ const button=login.querySelector('button');button.disabled=true;
+ notice.textContent='Signing in…';
+ const current=++version;
+ try{
+  const session=await api('/auth/v1/token?grant_type=password',{email:byId('email').value.trim(),password:byId('password').value});
+  if(current!==version)return;
+  token=session.access_token;login.reset();await loadReviews();
+ }catch{clearSession();notice.textContent='Sign-in failed. Check your details and try again.';}
+ finally{button.disabled=false;}
+};
+byId('refresh').onclick=loadReviews;
+byId('logout').onclick=()=>{api('/auth/v1/logout?scope=local',{}).catch(()=>{});clearSession();};
+window.addEventListener('pagehide',clearSession);
+</script></body></html>
