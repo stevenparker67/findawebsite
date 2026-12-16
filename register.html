@@ -106,9 +106,12 @@ a { color: #15803d; }
 <input id="public-phone" type="tel" pattern="[+0-9][0-9 \(\)\-]{6,24}" maxlength="25" placeholder="Business telephone number">
 <p style="font-size:14px;">Only enter a number you agree to publish for customer calls.</p>
 <label><input id="service-24" type="checkbox" style="width:auto;"> Available 24 hours, every day</label>
-<label for="business-picture">Business advertising picture</label>
-<input id="business-picture" type="file" accept="image/*" disabled>
-<p style="font-size:14px;">Image uploads are not available in this preview. Please do not send an image yet.</p>
+<label for="business-picture">Business photo (optional)</label>
+<p id="photo-info">Choose one JPG, PNG or WebP up to 12 MB. Use a photo you have permission to publish. Leave out private details. We resize it on your device and show it publicly only when your listing goes live.</p>
+<input id="business-picture" type="file" accept="image/jpeg,image/png,image/webp" aria-describedby="photo-info photo-status">
+<p id="photo-status" role="status"></p>
+<img id="photo-preview" hidden alt="Your listing photo preview" style="width:100%;max-height:260px;object-fit:contain;border-radius:12px">
+<button type="button" id="remove-photo" hidden style="background:#102b46">Remove photo</button>
 <label for="plan">Choose your subscription</label>
 <select id="plan" required style="width:100%;padding:12px;margin-bottom:20px;">
   <option value="">Choose a plan</option>
@@ -129,6 +132,76 @@ const databaseKey = "sb_publishable_95QFqDHmEn2tDFscVXnIUA_vk2GzmaA";
 const form = document.getElementById("registration");
 const message = document.getElementById("message");
 
+const picker = document.getElementById('business-picture');
+const preview = document.getElementById('photo-preview');
+const removePhoto = document.getElementById('remove-photo');
+const photoStatus = document.getElementById('photo-status');
+const submitRegistration = form.querySelector('[type=submit]');
+let photoVersion = 0, photoData = null;
+function clearPhoto() {
+  photoVersion++;
+  picker.value = '';
+  photoData = null;
+  preview.hidden = removePhoto.hidden = true;
+  preview.removeAttribute('src');
+  photoStatus.textContent = '';
+  submitRegistration.disabled = false;
+}
+removePhoto.onclick = clearPhoto;
+form.addEventListener('reset', clearPhoto);
+picker.addEventListener('change', async () => {
+  const file = picker.files[0];
+  if (!file) return clearPhoto();
+  const version = ++photoVersion;
+  photoData = null;
+  submitRegistration.disabled = true;
+  preview.hidden = true;
+  removePhoto.hidden = false;
+  photoStatus.textContent = 'Preparing your photo…';
+  let source;
+  try {
+    if (!['image/jpeg','image/png','image/webp'].includes(file.type) || file.size > 12*1024*1024)
+      throw Error();
+    const header = new Uint8Array(await file.slice(0,12).arrayBuffer());
+    const signature = String.fromCharCode(...header);
+    if (!(signature.startsWith('\xff\xd8\xff') || signature.startsWith('\x89PNG\r\n\x1a\n') ||
+        (signature.startsWith('RIFF') && signature.endsWith('WEBP')))) throw Error();
+    source = URL.createObjectURL(file);
+    const image = new Image();
+    image.src = source;
+    await image.decode();
+    if (version !== photoVersion) return;
+    if (!image.naturalWidth || image.naturalWidth*image.naturalHeight > 64000000) throw Error();
+    const canvas = document.createElement('canvas');
+    for (const [size,quality] of [[960,.82],[800,.75],[640,.68],[480,.60],[360,.55]]) {
+      const scale = Math.min(1,size/Math.max(image.naturalWidth,image.naturalHeight));
+      canvas.width = Math.max(1,Math.round(image.naturalWidth*scale));
+      canvas.height = Math.max(1,Math.round(image.naturalHeight*scale));
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#fff';
+      ctx.fillRect(0,0,canvas.width,canvas.height);
+      ctx.drawImage(image,0,0,canvas.width,canvas.height);
+      const jpeg = canvas.toDataURL('image/jpeg',quality);
+      if (jpeg.startsWith('data:image/jpeg;base64,') && jpeg.length-23 <= 131072) {
+        photoData = jpeg.slice(23);
+        preview.src = jpeg;
+        preview.hidden = false;
+        photoStatus.textContent = 'Photo ready · '+canvas.width+' × '+canvas.height+' · '+Math.ceil(photoData.length*0.75/1024)+' KB';
+        submitRegistration.disabled = false;
+        return;
+      }
+    }
+    throw Error();
+  } catch {
+    if (version === photoVersion) {
+      picker.value = '';
+      photoStatus.textContent = 'Choose a smaller JPG, PNG or WebP (up to 12 MB), or press Remove photo to continue without one.';
+    }
+  } finally {
+    if (source) URL.revokeObjectURL(source);
+  }
+});
+
 const foundingOnly = new URLSearchParams(location.search).get("plan") === "founding";
 const plans = document.getElementById("plan");
 if (foundingOnly) {
@@ -138,7 +211,7 @@ if (foundingOnly) {
   document.querySelector(".offer h2").textContent = "Founding Business application";
   document.querySelector(".offer p").textContent = "12 months free if approved. No card required.";
   document.querySelector('label[for="plan"]').textContent = "Application type";
-  form.querySelector("button").textContent = "Apply for a free listing";
+  form.querySelector('[type=submit]').textContent = "Apply for a free listing";
   document.getElementById("message").nextElementSibling.textContent = "Submitting sends your details for review. No payment will be taken.";
 }
 const businessType = document.getElementById("business-type");
@@ -157,7 +230,7 @@ updateArea();
 form.addEventListener("submit", async function(event) {
   event.preventDefault();
 
-  const button = form.querySelector("button");
+  const button = form.querySelector('[type=submit]');
   if (button.disabled) return;
   const plan = foundingOnly ? "founding" : plans.value;
   if (!["monthly","yearly","founding"].includes(plan)) return;
@@ -177,6 +250,7 @@ form.addEventListener("submit", async function(event) {
 founding_requested: plan === "founding"
   };
 
+  if (photoData) business.photo_jpeg = photoData;
   const activeControls = [...form.querySelectorAll("input, select, textarea, button")].filter(el => !el.disabled);
   activeControls.forEach(el => el.disabled = true);
   message.textContent = "Saving your registration...";
@@ -196,6 +270,10 @@ founding_requested: plan === "founding"
     );
 
     if (!response.ok) {
+      if (photoData && response.status===400) {
+        message.textContent = "Registration wasn’t saved. Try another photo or remove it and try again.";
+        return;
+      }
       throw new Error("Registration failed");
     }
 if (business.founding_requested) {
@@ -224,3 +302,4 @@ window.location.href = paymentUrl.toString();
 <p><a href="privacy.html" style="color:#6ee7b7;">Privacy Policy</a></p><p><a href="terms.html" style="color:#6ee7b7;">Terms and Conditions</a></p></footer>
 </body>
 </html>
+
