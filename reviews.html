@@ -48,6 +48,11 @@ button:disabled{opacity:.6}
 <button type="button" id="cancel-edit" style="background:#e2edf1;color:#102b46">Cancel</button>
 <p role="status" id="edit-error"></p>
 </form></details>
+<details style="margin-top:1rem">
+<summary id="notice-summary" style="cursor:pointer;font-size:1.2rem;font-weight:700">Founding expiry reminders</summary>
+<p>Checked whenever you open or refresh reviews. Reminders are due 30 and 7 days before expiry. Only the most recent reminder is shown. No emails are sent automatically. Copy the message into your email app, then mark it sent.</p>
+<div id="notices"></div>
+</details>
 <h2>Local advertising limits</h2>
 <p>Five places per trade per town by default. A mobile business counts once in each matched town. Active listings and pending reservations use places. The 50 founding places per main location are separate.</p>
 <form id="capacity">
@@ -273,7 +278,52 @@ editor.onsubmit=async e=>{
  }
 };
 
+let noticeRequest=0;
+function clearReminders(){
+ noticeRequest++;
+ byId('notices').replaceChildren();
+ byId('notice-summary').textContent='Founding expiry reminders';
+}
+async function loadReminders(args={}){
+ const number=++noticeRequest;
+ const summary=byId('notice-summary');
+ summary.textContent='Checking expiry dates…';
+ try{
+  const rows=await api('/rest/v1/rpc/founding_reminders',args);
+  if(number!==noticeRequest)return;
+  const count=rows.filter(r=>r.stage&&!r.recorded).length;
+  summary.textContent='Founding expiry reminders · '+count+' due';
+  byId('notices').textContent=rows.length?'':'No active free founding listings.';
+  const date=new Intl.DateTimeFormat('en-GB',{dateStyle:'long',timeStyle:'short',timeZone:'Europe/London'});
+  for(const r of rows){
+   const end=date.format(new Date(r.expires))+' UK time';
+   const status=r.recorded?'Marked sent · '+date.format(new Date(r.recorded)):
+    r.stage?r.stage+'-day reminder due':'First reminder due 30 days before expiry';
+   const box=card('notices',r.name,'Free listing ends '+end+'\n'+status);
+   if(!r.stage||r.recorded)continue;
+   const address=document.createElement('p'),message=document.createElement('textarea');
+   address.textContent=r.contact||'No email address on file';
+   message.readOnly=true;message.rows=7;
+   message.setAttribute('aria-label','Reminder to copy');
+   message.value='Your free Find UK Business listing ends soon\n\nHello '+r.name+',\n\nYour free founding listing ends on '+end+'. You won’t be charged automatically. Your listing will disappear from search when the free period ends unless you renew. If you’d like to keep advertising, please reply to this email.\n\nThank you,\nFind UK Business';
+   const done=document.createElement('button');
+   done.textContent='Mark as already sent';
+   done.onclick=()=>{
+    if(confirm('Have you already sent this reminder to '+r.name+'? This only records it.')){
+      done.disabled=true;
+      loadReminders({p_id:r.id,p_days:r.stage,p_expires:r.expires});
+    }
+   };
+   box.append(address,message,done);
+  }
+ }catch{
+  if(number!==noticeRequest)return;
+  clearReminders();summary.textContent='Reminders unavailable · Refresh reviews to retry';
+ }
+}
+
 function clearSession(){
+ clearReminders();
  resetManagement();
  clearCheck();cap.reset();byId('waiting').replaceChildren();byId('raised').replaceChildren();
  version++;token='';main.hidden=true;login.hidden=false;login.reset();
@@ -293,7 +343,7 @@ async function loadReviews(){
   rows.forEach(application);
   reports.forEach(row=>card('reports',row.town+' · '+row.topic+' · '+row.outcome,new Date(row.created_at).toLocaleString('en-GB')+'\n'+row.comments));
   main.hidden=false;login.hidden=true;notice.textContent='';
-  resetManagement();if(management.open)loadListings();
+  clearReminders();loadReminders();resetManagement();if(management.open)loadListings();
  }catch{
   if(current!==version)return;
   clearSession();notice.textContent='Unable to load private reviews. Check administrator access and sign in again.';
