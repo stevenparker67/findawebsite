@@ -95,10 +95,14 @@ a { color: #15803d; }
 <option value="online">Online business</option>
 <option value="mobile">Mobile or home-based service</option>
 </select>
-<label for="business-location">Location or service area</label>
-<p style="font-size:14px;">For mobile services, put your main town first. This determines your founding location. Separate extra towns or whole regions with commas. For physical premises, enter your town. Online businesses are listed as UK Online automatically. This information is public: do not enter a private home address.</p>
-<input id="business-location" type="text" placeholder="e.g. Romford, Essex or UK Online" required>
-
+<label for="business-location" id="location-label">Town or city</label>
+<p id="location-help">Enter your public town or city. Never enter a home address.</p>
+<input id="business-location" type="text" placeholder="e.g. Romford" aria-describedby="location-help" required>
+<div id="mobile-coverage" hidden>
+<label for="extra-areas">Other towns or regions you cover (optional)</label>
+<p>Separate areas with commas. Your main town is already included.</p>
+<input id="extra-areas" type="text" placeholder="e.g. Kent, Essex, London">
+</div>
 <div id="regions" hidden>
 <label for="region-choice">Add a whole service area (optional)</label>
 <p>Only add regions you cover in full. For example, Orpington, South London, East London, Kent, Essex. South London includes South East and South West London. Town coverage is approximate. Add any important towns by name too.</p>
@@ -227,6 +231,32 @@ if (foundingOnly) {
 }
 const businessType = document.getElementById("business-type");
 const area = document.getElementById("business-location");
+const extra=document.getElementById('extra-areas');
+const isMobile=()=>businessType.value==='mobile';
+function publicLocation(){
+ if(businessType.value==='online') return 'UK Online';
+ const town=area.value.trim().replace(/\s+/g,' ');
+ if(!isMobile()) return town;
+ const areas=extra.value.replace(/\bsouth\s*(?:\/|&|and)\s*east london\b/gi,'South London, East London')
+   .split(/[,;]/).flatMap(v=>{
+     const pieces=v.split(/\s+(?:&|and)\s+/i);
+     const known=x=>window.serviceAreas?.names.some(n=>window.serviceAreas.clean(n)===window.serviceAreas.clean(x.trim()));
+     return !known(v) && pieces.every(known)?pieces:[v];
+   }).map(v=>v.trim()).filter(Boolean);
+ const seen=new Set();
+ return [town,...areas].filter(v=>{
+   const key=window.serviceAreas?.clean(v) ?? v.toLowerCase();
+   if(!key || seen.has(key)) return false;
+   seen.add(key);
+   return true;
+ }).join(', ');
+}
+function validateTown(){
+ const town=area.value.trim();
+ const invalid=isMobile() && (town.length<2 || town.length>100 || /[,;&]|\bUK Online\b/i.test(town) ||
+   /^(Kent|Essex|Greater London|(?:North|South|East|West|South East|South West) London|Yorkshire|Surrey|Sussex|Devon|Cornwall|Lancashire|Norfolk|Suffolk|Hampshire|.+shire)$/i.test(town));
+ area.setCustomValidity(invalid?'Enter one main town or city. Add regions in the next box.':'');
+}
 const choice=document.getElementById('region-choice');
 const regionInfo=document.getElementById('region-info');
 for(const name of window.serviceAreas?.names || []) choice.add(new Option(name,name));
@@ -234,27 +264,35 @@ const townTest=document.getElementById('town-test');
 function checkTown(){
  const town=townTest.value.trim();
  document.getElementById('town-result').textContent=!town||!window.serviceAreas?'':
-   window.serviceAreas.matcher(town)(area.value)
+   window.serviceAreas.matcher(town)(publicLocation())
     ? 'This search matches your service area.'
     : 'No match yet. If you cover this town, add it by name to your location above.';
 }
 townTest.addEventListener('input',checkTown);
 townTest.addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();checkTown();}});
-area.addEventListener('input',checkTown);
+area.addEventListener('input',()=>{validateTown();checkTown();});
+extra.addEventListener('input',()=>{regionInfo.textContent='';checkTown();});
 choice.addEventListener('change',()=>{
  const name=choice.value;
  choice.value='';
  if(!name) return;
- const parts=area.value.split(/[,;\n]+/).map(x=>x.trim()).filter(Boolean);
- if(!parts.length){regionInfo.textContent='Enter your main town first, then choose the region.';area.focus();return;}
+ const parts=publicLocation().split(/[,;\n]+/).map(x=>x.trim()).filter(Boolean);
+ if(!area.reportValidity()){regionInfo.textContent='Enter your main town first, then choose the region.';area.focus();return;}
  const clean=window.serviceAreas.clean;
  if(parts.some(x=>clean(x)===clean(name))){regionInfo.textContent=name+' is already included.';return;}
- area.value=[...parts,name].join(', ');
- regionInfo.textContent='Your areas: '+area.value;
+ extra.value=[...parts.slice(1),name].join(', ');
+ regionInfo.textContent='Your areas: '+publicLocation();
  checkTown();
 });
 area.addEventListener('input',()=>regionInfo.textContent='');
 function updateArea() {
+  extra.disabled=!isMobile();
+  document.getElementById('mobile-coverage').hidden=!isMobile();
+  document.getElementById('location-label').textContent=isMobile()?'Main town or city':'Town or city';
+  document.getElementById('location-help').textContent=isMobile()?
+    'Your main town is public and determines your one founding place. Enter a town only. Never enter a home address.':
+    businessType.value==='online'?'Listed automatically as UK Online.':'Enter your public town or city. Never enter a home address.';
+  validateTown();
   checkTown();
   document.getElementById('regions').hidden=businessType.value!=='mobile'||!window.serviceAreas;
   regionInfo.textContent='';
@@ -273,6 +311,8 @@ form.addEventListener("submit", async function(event) {
 
   const button = form.querySelector('[type=submit]');
   if (button.disabled) return;
+  validateTown();
+  if(!area.reportValidity()) return;
   const plan = foundingOnly ? "founding" : plans.value;
   if (!["monthly","yearly","founding"].includes(plan)) return;
   const getValue = id => document.getElementById(id).value.trim();
@@ -283,7 +323,7 @@ form.addEventListener("submit", async function(event) {
     website: getValue("business-website"),
     email: getValue("business-email"),
     category: getValue("business-category"),
-    location: document.getElementById("business-type").value === "online" ? "UK Online" : getValue("business-location"),
+    location: publicLocation(),
     business_type: document.getElementById("business-type").value,
     public_phone: document.getElementById("public-phone").value.trim() || null,
     service_24_hours: document.getElementById("service-24").checked,
