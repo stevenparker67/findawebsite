@@ -96,7 +96,7 @@ a { color: #15803d; }
 <option value="mobile">Mobile or home-based service</option>
 </select>
 <label for="business-location">Location or service area</label>
-<p style="font-size:14px;">For mobile services, list every town you cover, separated by commas (e.g. Orpington, Bromley, Sidcup). For physical premises, enter your town. Online businesses can enter UK Online. This information is public: do not enter a private home address.</p>
+<p style="font-size:14px;">For mobile services, list every town you cover, separated by commas (e.g. Orpington, Bromley, Sidcup). For physical premises, enter your town. Online businesses are listed as UK Online automatically. This information is public: do not enter a private home address.</p>
 <input id="business-location" type="text" placeholder="e.g. Romford, Essex or UK Online" required>
 
 <label for="business-description">Business description</label>
@@ -111,6 +111,7 @@ a { color: #15803d; }
 <p style="font-size:14px;">Image uploads are not available in this preview. Please do not send an image yet.</p>
 <label for="plan">Choose your subscription</label>
 <select id="plan" required style="width:100%;padding:12px;margin-bottom:20px;">
+  <option value="">Choose a plan</option>
   <option value="monthly">99p first month, then £1.99/month</option>
   <option value="yearly">£14.99 per year</option>
 <option value="founding">Founding Business - 12 months FREE (subject to approval)</option>
@@ -118,7 +119,7 @@ a { color: #15803d; }
 <button type="submit">Continue</button>
 
 <p id="message" role="status"></p>
-<p>Preview only. Registration and payments are not yet active.</p>
+<p>Submitting this form sends your details for review. Paid plans continue to Stripe checkout. Founding applications do not require payment.</p>
 </form>
 </main>
 <script>
@@ -128,12 +129,37 @@ const databaseKey = "sb_publishable_95QFqDHmEn2tDFscVXnIUA_vk2GzmaA";
 const form = document.getElementById("registration");
 const message = document.getElementById("message");
 
+const foundingOnly = new URLSearchParams(location.search).get("plan") === "founding";
+const plans = document.getElementById("plan");
+if (foundingOnly) {
+  const free = plans.querySelector('[value="founding"]');
+  free.defaultSelected = true;
+  plans.replaceChildren(free);
+  document.querySelector(".offer h2").textContent = "Founding Business application";
+  document.querySelector(".offer p").textContent = "12 months free if approved. No card required.";
+  document.querySelector('label[for="plan"]').textContent = "Application type";
+  form.querySelector("button").textContent = "Apply for a free listing";
+  document.getElementById("message").nextElementSibling.textContent = "Submitting sends your details for review. No payment will be taken.";
+}
+const businessType = document.getElementById("business-type");
+const area = document.getElementById("business-location");
+function updateArea() {
+  const online = businessType.value === "online";
+  area.disabled = online;
+  area.required = !online;
+  area.hidden = online;
+}
+businessType.addEventListener("change", updateArea);
+window.addEventListener("pageshow", updateArea);
+form.addEventListener("reset", () => setTimeout(updateArea, 0));
+updateArea();
+
 form.addEventListener("submit", async function(event) {
   event.preventDefault();
 
   const button = form.querySelector("button");
   if (button.disabled) return;
-  const plan = document.getElementById("plan").value;
+  const plan = foundingOnly ? "founding" : plans.value;
   if (!["monthly","yearly","founding"].includes(plan)) return;
   const getValue = id => document.getElementById(id).value.trim();
 
