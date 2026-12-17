@@ -232,6 +232,29 @@ function renderListings(rows){
    editor.scrollIntoView({block:'start'});
   };
   box.append(button);
+  const panel=document.createElement('details'),summary=document.createElement('summary');
+  summary.textContent='Private website click report';summary.style.cssText='cursor:pointer;padding:14px 0;font-weight:bold';
+  const help=document.createElement('p'),create=document.createElement('button'),revoke=document.createElement('button'),output=document.createElement('textarea'),status=document.createElement('p');
+  help.textContent='Verify the owner before sharing. Anyone with the code can view only this listing’s click totals for seven days. Creating a code replaces the previous one. No email is sent.';
+  create.textContent='Create 7-day code';revoke.textContent='Revoke code';
+  output.readOnly=true;output.hidden=true;output.rows=9;output.setAttribute('aria-label','Private report instructions');output.style.width='100%';
+  status.setAttribute('role','status');
+  async function changeAccess(remove){
+   if(!confirm((remove?'Revoke the report code for ':'Replace any previous report code for ')+row.business_name+'?'))return;
+   const v=version;create.disabled=revoke.disabled=true;output.value='';output.hidden=true;status.textContent='Updating…';
+   try{
+    const access=await api('/rest/v1/rpc/issue_listing_report',{p_bid:row.id,p_revoke:remove});
+    if(v!==version||!box.isConnected)return;
+    if(remove){status.textContent='Report access revoked.';return}
+    if(!/^[a-f0-9]{64}$/.test(access.code))throw Error();
+    output.value='Your Find UK Business website clicks\n\nOpen https://stevenparker67.github.io/findawebsite/report.html\n\nPaste this private code\n'+access.code+'\n\nValid until '+new Date(access.expires).toLocaleString('en-GB',{timeZone:'Europe/London'})+' UK time. Please keep your code private.';
+    output.hidden=false;output.focus();output.select();
+    status.textContent='Copy now. The code cannot be retrieved after refreshing.';
+   }catch{status.textContent='Change unconfirmed. Try again before sharing.'}
+   finally{create.disabled=revoke.disabled=false}
+  }
+  create.onclick=()=>changeAccess(false);revoke.onclick=()=>changeAccess(true);
+  panel.append(summary,help,create,revoke,status,output);box.append(panel);
  }
 }
 async function loadListings(){
@@ -303,9 +326,12 @@ async function loadReminders(args={}){
    if(!r.stage||r.recorded)continue;
    const address=document.createElement('p'),message=document.createElement('textarea');
    address.textContent=r.contact||'No email address on file';
-   message.readOnly=true;message.rows=7;
+   message.readOnly=true;message.rows=14;
    message.setAttribute('aria-label','Reminder to copy');
-   message.value='Your free Find UK Business listing ends soon\n\nHello '+r.name+',\n\nYour free founding listing ends on '+end+'. You won’t be charged automatically. Your listing will disappear from search when the free period ends unless you renew. If you’d like to keep advertising, please reply to this email.\n\nThank you,\nFind UK Business';
+   const stats=r.stats;
+   const activity=stats&&[stats.recent,stats.year_total].every(Number.isSafeInteger)?
+    'Your recorded website clicks\nLast 30 days · '+stats.recent+'\nLast 365 days · '+stats.year_total+'\nFigures up to '+new Date(stats.as_of+'T12:00:00Z').toLocaleDateString('en-GB',{timeZone:'Europe/London'})+' include today. We count taps on “Visit website” in search results. Repeat taps and automated activity can affect totals. Clicks don’t confirm visits or sales.\n\n':'';
+   message.value='Your free Find UK Business listing ends soon\n\nHello '+r.name+',\n\n'+activity+'Your free founding listing ends on '+end+'. You won’t be charged automatically. Your listing will disappear from search when the free period ends unless you renew. If you’d like to keep advertising, please reply to this email.\n\nThank you,\nFind UK Business';
    const done=document.createElement('button');
    done.textContent='Mark as already sent';
    done.onclick=()=>{
