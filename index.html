@@ -521,7 +521,57 @@ function recordWebsiteClick(id){
  }).catch(()=>{});
 }
 
+function recordListingAction(id,action){
+ if(!id)return;
+ const key=action+':'+id,now=Date.now();
+ if(now-(recentClicks.get(key)||0)<3000)return;
+ recentClicks.set(key,now);
+ fetch(directoryUrl+'/rest/v1/rpc/record_listing_activity',{
+  method:'POST',headers:{apikey:directoryKey,'Content-Type':'application/json'},
+  body:JSON.stringify({p_id:id,p_action:action}),keepalive:true,referrerPolicy:'no-referrer'
+ }).catch(()=>{});
+}
+function countTap(link,id,action){
+ link.addEventListener('click',()=>recordListingAction(id,action));
+ link.addEventListener('auxclick',e=>{if(e.button===1)recordListingAction(id,action)});
+}
+const viewedListings=new Set(), visibleCards=new Map();
+function scheduleView(card){
+ if(document.hidden||!visibleCards.has(card)||visibleCards.get(card)!=null)return;
+ visibleCards.set(card,setTimeout(()=>{
+  visibleCards.delete(card);
+  if(document.hidden||!card.isConnected)return;
+  const r=card.getBoundingClientRect();
+  const h=Math.max(0,Math.min(innerHeight,r.bottom)-Math.max(0,r.top));
+  const w=Math.max(0,Math.min(innerWidth,r.right)-Math.max(0,r.left));
+  if(!r.height||!r.width||h*w<r.height*r.width/2)return;
+  viewObserver.unobserve(card);
+  const id=card.dataset.listing;
+  if(!id||viewedListings.has(id))return;
+  viewedListings.add(id);
+  recordListingAction(id,'views');
+ },1000));
+}
+const viewObserver=window.IntersectionObserver?new IntersectionObserver(entries=>{
+ for(const entry of entries){
+  const el=entry.target;
+  if(!el.isConnected||entry.intersectionRatio<0.5){
+   clearTimeout(visibleCards.get(el));visibleCards.delete(el);
+  }else if(!visibleCards.has(el)){visibleCards.set(el,null);scheduleView(el)}
+ }
+},{threshold:[0.5]}):null;
+document.addEventListener('visibilitychange',()=>{
+ for(const [card,timer] of visibleCards){
+  clearTimeout(timer);visibleCards.set(card,null);scheduleView(card);
+ }
+});
+function resetViews(){
+ viewObserver?.disconnect();
+ for(const timer of visibleCards.values())clearTimeout(timer);
+ visibleCards.clear();
+}
 async function searchBusinesses() {
+  resetViews();
   photoObserver?.disconnect();
   const currentSearch = ++searchVersion;
   document.getElementById("result-count").textContent = "Searching businesses…";
@@ -672,6 +722,7 @@ if (b.founding_business === true) {
     directions.rel = "noopener noreferrer";
     directions.textContent = "Directions to map pin";
     directions.style.cssText = "display:block;margin-top:12px;";
+    countTap(directions,b.id,'directions');
     card.appendChild(directions);
     const routeNote = document.createElement("small");
     routeNote.textContent = "Google Maps may label a nearby business. Confirm the destination before travelling.";
@@ -689,12 +740,14 @@ if (b.founding_business === true) {
   }
   if (typeof b.public_phone === "string" && /^[+0-9][0-9 ()-]{6,24}$/.test(b.public_phone)) {
     const call = document.createElement("a");
+    countTap(call,b.id,'phone');
     call.href = "tel:" + b.public_phone.replace(/[^+0-9]/g, "");
     call.textContent = "Call business";
     call.style.cssText = "display:block;margin-top:12px;";
     card.appendChild(call);
   }
   results.appendChild(card);
+  if(b.id&&!viewedListings.has(b.id)){card.dataset.listing=b.id;viewObserver?.observe(card)}
 });
  if(shown<matches.length){
    const more=document.createElement('button');
@@ -728,7 +781,7 @@ document.getElementById("result-count").textContent = "Choose a category or sear
   <p style="font-size:13px">Town names and approximate town centres adapted from <a style="color:#6ee7b7" href="https://www.geonames.org/">GeoNames</a> via <a style="color:#6ee7b7" href="https://github.com/lutangar/cities.json">cities.json</a> (<a style="color:#6ee7b7" href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>). London service areas are approximate.</p>
   <p>Contact us</p>
   <a href="mailto:findukbusiness@gmail.com" style="color:#6ee7b7;">findukbusiness@gmail.com</a>
-<p><a href="report.html" style="color:#6ee7b7;font-size:16px;display:inline-block;padding:12px">Business owners · View website clicks</a></p>
+<p><a href="report.html" style="color:#6ee7b7;font-size:16px;display:inline-block;padding:12px">Business owners · View listing activity</a></p>
 <p><a href="privacy.html" style="color:#6ee7b7;">Privacy Policy</a></p>
 <p><a href="terms.html" style="color:#6ee7b7;">Terms and Conditions</a></p>
   <a href="reviews.html" style="display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 20px;margin-top:8px;border:1px solid #6ee7b7;border-radius:10px;color:white;font-size:16px;font-weight:600;text-decoration:none;"><span aria-hidden="true">🔐</span> Admin</a>
