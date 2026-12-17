@@ -74,8 +74,9 @@ a { color: #15803d; }
 <h2>Advertise your business</h2>
 
 <div class="offer">
-<h2>Advertise from just 99p</h2>
-<p>Monthly: 99p for your first month, then £1.99 per month.<br>Annual: £14.99 per year.</p>
+<h2>Founding Business application</h2>
+<p>12 months free if approved. No card required and no automatic renewal.</p>
+<p>Paid sign-ups are temporarily paused.</p>
 </div>
 <form id="registration">
 <label for="business-name">Business name</label>
@@ -128,23 +129,17 @@ a { color: #15803d; }
 <p id="photo-status" role="status"></p>
 <img id="photo-preview" hidden alt="Your listing photo preview" style="width:100%;max-height:260px;object-fit:contain;border-radius:12px">
 <button type="button" id="remove-photo" hidden style="background:#102b46">Remove photo</button>
-<label for="plan">Choose your subscription</label>
-<select id="plan" required style="width:100%;padding:12px;margin-bottom:20px;">
-  <option value="">Choose a plan</option>
-  <option value="monthly">99p first month, then £1.99/month</option>
-  <option value="yearly">£14.99 per year</option>
-<option value="founding">Founding Business - 12 months FREE (subject to approval)</option>
-</select>
+
 <aside style="margin:16px 0;padding:14px;background:#eff6ff;border-radius:10px">
 <strong>Local advertising places</strong>
 <p>We start with five places per trade in each town. Active listings and applications under review count towards the limit. We may increase it locally.</p>
 <p>Mobile services need room in every town we match to their coverage. If an area is full, submitting joins the free waiting list. No checkout or charge while waiting. We’ll contact you if a place opens. Approval is still required.</p>
 <p>Online-only businesses are outside the town limit. The separate founding offer is limited to 50 verified businesses per main location.</p>
 </aside>
-<button type="submit">Continue</button>
+<button type="submit">Apply for a free listing</button>
 
 <p id="message" role="status"></p>
-<p>Submitting this form sends your details for review. Paid plans only continue to Stripe if space is available. Founding applications do not require payment.</p>
+<p>We’ll review your application. No payment will be taken.</p>
 </form>
 </main>
 <script src="listing-photo.js?v=1"></script>
@@ -157,18 +152,6 @@ const form = document.getElementById("registration");
 const message = document.getElementById("message");
 
 const photo=listingPhoto(form);
-const foundingOnly = new URLSearchParams(location.search).get("plan") === "founding";
-const plans = document.getElementById("plan");
-if (foundingOnly) {
-  const free = plans.querySelector('[value="founding"]');
-  free.defaultSelected = true;
-  plans.replaceChildren(free);
-  document.querySelector(".offer h2").textContent = "Founding Business application";
-  document.querySelector(".offer p").textContent = "12 months free if approved. No card required.";
-  document.querySelector('label[for="plan"]').textContent = "Application type";
-  form.querySelector('[type=submit]').textContent = "Apply for a free listing";
-  document.getElementById("message").nextElementSibling.textContent = "Submitting sends your details for review. No payment will be taken.";
-}
 const businessType = document.getElementById("business-type");
 const area = document.getElementById("business-location");
 const extra=document.getElementById('extra-areas');
@@ -253,8 +236,7 @@ form.addEventListener("submit", async function(event) {
   if (button.disabled) return;
   validateTown();
   if(!area.reportValidity()) return;
-  const plan = foundingOnly ? "founding" : plans.value;
-  if (!["monthly","yearly","founding"].includes(plan)) return;
+  const plan = "founding";
   const getValue = id => document.getElementById(id).value.trim();
 
   const business = {
@@ -268,7 +250,7 @@ form.addEventListener("submit", async function(event) {
     public_phone: document.getElementById("public-phone").value.trim() || null,
     service_24_hours: document.getElementById("service-24").checked,
     description: getValue("business-description"),
-founding_requested: plan === "founding"
+    founding_requested: true
   };
 
   if (photo.data) business.photo_jpeg = photo.data;
@@ -308,21 +290,9 @@ if(state==='waiting'){
   return;
 }
 if(state!=='received') throw Error('Unknown registration result');
-if (business.founding_requested) {
-  message.textContent = "Your Founding Business application has been received and is awaiting approval.";
-  form.reset();
-  return;
-}
-const paymentUrl = new URL(
-  plan === "yearly"
-  ? "https://buy.stripe.com/cNicN6cON2Kj0gD4oSdUY01"
-  : "https://buy.stripe.com/9B600keWVgB97J55sWdUY00?prefilled_promo_code=WELCOME99"
-);
-    if (new URLSearchParams(location.search).get("test") === "1") paymentUrl.href = plan === "yearly"
-      ? "https://buy.stripe.com/test_bJe5kE6qq9MX2zAeOa7ss01"
-      : "https://buy.stripe.com/test_28E14oaGG4sDfmmcG27ss00";
-paymentUrl.searchParams.set("client_reference_id", business.id);
-window.location.href = paymentUrl.toString();
+message.textContent = "Your Founding Business application has been received and is awaiting approval.";
+form.reset();
+message.scrollIntoView({block:'center'});
   } catch (error) {
     message.textContent = "Unable to save registration. Please try again.";
   } finally {
