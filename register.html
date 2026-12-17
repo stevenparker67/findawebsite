@@ -89,7 +89,8 @@ a { color: #15803d; }
 <input id="business-email" maxlength="254" type="email" required>
 
 <label for="business-category">Business category</label>
-<input id="business-category" maxlength="100" type="text" placeholder="e.g. Gifts, Plumbing" required>
+<input id="business-category" list="category-suggestions" maxlength="100" type="text" placeholder="e.g. Gifts, Plumbing, Bowls club" required>
+<datalist id="category-suggestions"><option value="Gifts"></option><option value="Plumbing"></option><option value="Bakery"></option><option value="Gym"></option><option value="Personal trainer"></option><option value="Swimming club"></option><option value="Football club"></option><option value="Golf club"></option><option value="Bowls club"></option><option value="Tennis coach"></option><option value="Cricket club"></option><option value="Rugby club"></option><option value="Boxing"></option><option value="Martial arts"></option><option value="Yoga"></option><option value="Pilates"></option><option value="Sports club"></option></datalist>
 
 <label for="business-type">Business type</label>
 <select id="business-type" required style="width:100%;padding:12px;margin-top:8px;">
