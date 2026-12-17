@@ -25,8 +25,8 @@ button:disabled{opacity:.6}
 <main hidden><button id="logout">Sign out</button>
 <button id="refresh">Refresh reviews</button>
 <details id="management" style="margin-top:1rem">
-<summary style="cursor:pointer;font-size:1.2rem;font-weight:700">Manage listings &amp; website clicks</summary>
-<p>Approved listings. Clicks count taps on “Visit website” from search results. Repeat taps and automated activity can affect totals. These are not unique visitors or confirmed visits.</p>
+<summary style="cursor:pointer;font-size:1.2rem;font-weight:700">Manage listings &amp; activity</summary>
+<p>Approved listings. A view counts once per page load after at least half a listing is visible for one second. Phone and directions figures count taps. Repeat taps and automated activity can affect totals. These are not unique visitors or confirmed visits.</p>
 <p id="edit-status" role="status"></p>
 <div id="listings"></div>
 <form id="editor" hidden>
@@ -216,7 +216,7 @@ function renderListings(rows){
  if(!rows.length)editStatus.textContent='No approved listings.';
  for(const row of rows){
   const box=card('listings',row.business_name,[row.location,row.category,
-    'Website clicks in the last 30 days · '+row.recent,'All time · '+row.clicks].join('\n'));
+    'Website clicks in the last 30 days · '+row.recent,'All-time website clicks · '+row.clicks, ...(row.activity?['Last 30 days · '+row.activity.views.recent+' views · '+row.activity.phone.recent+' phone taps · '+row.activity.directions.recent+' directions taps']:[])].join('\n'));
   const button=document.createElement('button');
   button.textContent='Edit listing';
   button.onclick=()=>{
@@ -233,9 +233,9 @@ function renderListings(rows){
   };
   box.append(button);
   const panel=document.createElement('details'),summary=document.createElement('summary');
-  summary.textContent='Private website click report';summary.style.cssText='cursor:pointer;padding:14px 0;font-weight:bold';
+  summary.textContent='Private listing report';summary.style.cssText='cursor:pointer;padding:14px 0;font-weight:bold';
   const help=document.createElement('p'),create=document.createElement('button'),revoke=document.createElement('button'),output=document.createElement('textarea'),status=document.createElement('p');
-  help.textContent='Verify the owner before sharing. Anyone with the code can view only this listing’s click totals for seven days. Creating a code replaces the previous one. No email is sent.';
+  help.textContent='Verify the owner before sharing. Anyone with the code can view only this listing’s activity totals for seven days. Creating a code replaces the previous one. No email is sent.';
   create.textContent='Create 7-day code';revoke.textContent='Revoke code';
   output.readOnly=true;output.hidden=true;output.rows=9;output.setAttribute('aria-label','Private report instructions');output.style.width='100%';
   status.setAttribute('role','status');
@@ -247,7 +247,7 @@ function renderListings(rows){
     if(v!==version||!box.isConnected)return;
     if(remove){status.textContent='Report access revoked.';return}
     if(!/^[a-f0-9]{64}$/.test(access.code))throw Error();
-    output.value='Your Find UK Business website clicks\n\nOpen https://stevenparker67.github.io/findawebsite/report.html\n\nPaste this private code\n'+access.code+'\n\nValid until '+new Date(access.expires).toLocaleString('en-GB',{timeZone:'Europe/London'})+' UK time. Please keep your code private.';
+    output.value='Your Find UK Business listing activity\n\nOpen https://stevenparker67.github.io/findawebsite/report.html\n\nPaste this private code\n'+access.code+'\n\nValid until '+new Date(access.expires).toLocaleString('en-GB',{timeZone:'Europe/London'})+' UK time. Please keep your code private.';
     output.hidden=false;output.focus();output.select();
     status.textContent='Copy now. The code cannot be retrieved after refreshing.';
    }catch{status.textContent='Change unconfirmed. Try again before sharing.'}
@@ -329,8 +329,9 @@ async function loadReminders(args={}){
    message.readOnly=true;message.rows=14;
    message.setAttribute('aria-label','Reminder to copy');
    const stats=r.stats;
+   const moreStats=stats?.activity?'\n\nListing views, phone taps and directions taps (tracking from 17 December 2026)\n'+[['views','Listing views'],['phone','Phone taps'],['directions','Directions taps']].map(([k,label])=>label+' · '+stats.activity[k].recent+' in the last 30 days, '+stats.activity[k].year_total+' in the last 365 days').join('\n'):'';
    const activity=stats&&[stats.recent,stats.year_total].every(Number.isSafeInteger)?
-    'Your recorded website clicks\nLast 30 days · '+stats.recent+'\nLast 365 days · '+stats.year_total+'\nFigures up to '+new Date(stats.as_of+'T12:00:00Z').toLocaleDateString('en-GB',{timeZone:'Europe/London'})+' include today. We count taps on “Visit website” in search results. Repeat taps and automated activity can affect totals. Clicks don’t confirm visits or sales.\n\n':'';
+    'Your recorded website clicks\nLast 30 days · '+stats.recent+'\nLast 365 days · '+stats.year_total+moreStats+'\n\nFigures up to '+new Date(stats.as_of+'T12:00:00Z').toLocaleDateString('en-GB',{timeZone:'Europe/London'})+' include today. Views count once per page load when at least half the listing is on screen for a second. Repeat visits and automated activity can affect totals. Taps don’t confirm visits, calls, journeys or sales.\n\n':'';
    message.value='Your free Find UK Business listing ends soon\n\nHello '+r.name+',\n\n'+activity+'Your free founding listing ends on '+end+'. You won’t be charged automatically. Your listing will disappear from search when the free period ends unless you renew. If you’d like to keep advertising, please reply to this email.\n\nThank you,\nFind UK Business';
    const done=document.createElement('button');
    done.textContent='Mark as already sent';
