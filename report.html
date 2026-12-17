@@ -1,23 +1,28 @@
 <!doctype html>
 <html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
-<title>Website clicks | Find UK Business</title>
+<title>Listing activity | Find UK Business</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#f2f6f6;color:#102c42;font:17px/1.5 system-ui,sans-serif}header{background:#102c42;padding:22px;color:white;font-weight:750}header a{color:inherit;text-decoration:none}main,header div{max-width:640px;margin:auto}main{padding:24px 16px}h1{font-size:1.85rem;line-height:1.2;margin:12px 0;overflow-wrap:anywhere}section,form{background:white;padding:22px;border-radius:16px;box-shadow:0 3px 12px #1231}input,button{width:100%;border-radius:9px;padding:13px;font:inherit;margin-top:8px}input{border:1px solid #617889}button{border:0;background:#08715e;color:white;font-weight:700;cursor:pointer}button:disabled{opacity:.6}label{font-weight:650}small{display:block;margin:12px 0;color:#456072}.row{display:flex;justify-content:space-between;gap:12px;border-bottom:1px solid #dae4e6;padding:13px 0}.hero{color:#086953;font-size:3rem;line-height:1.2;font-weight:800}#status{color:#932d19}b{font-variant-numeric:tabular-nums}a{color:#086953}
 </style></head>
-<body><header><div><a href="./">Find UK Business</a> &nbsp; / &nbsp; Website clicks</div></header>
+<body><header><div><a href="./">Find UK Business</a> &nbsp; / &nbsp; Listing activity</div></header>
 <main><form id="access"><h1>Your listing report</h1><p>Paste the private code supplied by Find UK Business. Each code works for one listing for seven days.</p>
 <label for="code">Report code</label><input required id="code" type="password" autocomplete="off" spellcheck="false" maxlength="100">
 <button>View my report</button><small>Anyone with this code can view your figures. Keep it private.</small>
 <a href="mailto:findukbusiness@gmail.com?subject=Listing%20report%20request">Request a code</a></form>
 <p role="status" id="status"></p>
 <section hidden id="report"><h1 id="business"></h1><small id="date"></small>
-<div class="hero" id="recent"></div>Website clicks in the last 30 days
-<div class="row">Previous 30 days <b id="previous"></b></div>
-<div class="row">Last 365 days <b id="year_total"></b></div>
-<div class="row">All recorded clicks <b id="total"></b></div>
-<p>We count taps on “Visit website” in search results. Repeat taps and automated activity can affect totals. Clicks don’t confirm visits or sales.</p>
-<small>Figures cover recorded activity only. The latest period includes today, UK time.</small>
+<label for="period">Reporting period</label>
+<select id="period" style="display:block;width:100%;padding:12px;margin:8px 0 16px;font:inherit;border:1px solid #617889;border-radius:8px;background:white;color:#102c42">
+<option value="recent">Last 30 days</option><option value="previous">Previous 30 days</option><option value="year_total">Last 365 days</option><option value="total">All time</option></select>
+<div id="figures" aria-live="polite">
+<div class="row">Listing views <b id="views"></b></div>
+<div class="row">Website clicks <b id="web"></b></div>
+<div class="row">Phone taps <b id="phone"></b></div>
+<div class="row">Directions taps <b id="directions"></b></div></div>
+<small id="range"></small>
+<p>A view counts once per page load when at least half your listing is on screen for a second. Taps show interest. They don’t confirm calls, journeys or sales.</p>
+<small>Views, phone and directions tracking started on 17 December 2026. A dash means tracking was unavailable. Totals can include repeat visitors and automated activity.</small>
 <button id="close">Close report</button></section></main>
 <script>
 
@@ -29,7 +34,8 @@ const form=byId('access'), report=byId('report'), statusLine=byId('status');
 let request=0;
 function closeReport(){
  request++;form.reset();form.hidden=false;report.hidden=true;form.querySelector('button').disabled=false;
- for(const el of report.querySelectorAll('[id]'))if(el.id!=='close')el.textContent='';
+ byId('period').onchange=null;byId('period').value='recent';
+ for(const el of report.querySelectorAll('b,small[id],h1'))el.textContent='';
  statusLine.textContent='';
 }
 byId('close').onclick=closeReport;
@@ -46,7 +52,18 @@ form.onsubmit=async e=>{
  if(!row){statusLine.textContent='This code is invalid or has expired. Please request a new one.';return}
  byId('business').textContent=row.name;
  byId('date').textContent='Figures as of '+new Date(row.stats.as_of+'T12:00:00Z').toLocaleDateString('en-GB',{dateStyle:'long',timeZone:'Europe/London'});
- for(const key of ['recent','previous','year_total','total'])byId(key).textContent=row.stats[key].toLocaleString('en-GB');
+ function showPeriod(){
+  const period=byId('period').value;
+  const dateAt=days=>{const d=new Date(row.stats.as_of+'T12:00:00Z');d.setUTCDate(d.getUTCDate()-days);return d};
+  const format=d=>d.toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric',timeZone:'Europe/London'});
+  const end=dateAt(period==='previous'?30:0),start=period==='total'?null:dateAt({recent:29,previous:59,year_total:364}[period]);
+  byId('range').textContent=(start?format(start)+' – ':'All records through ')+format(end)+' (UK time)';
+  for(const key of ['web','views','phone','directions']){
+   const value=key==='web'?row.stats[period]:end.toISOString().slice(0,10)<'2026-12-17'?null:row.stats.activity?.[key]?.[period];
+   byId(key).textContent=Number.isSafeInteger(value)?value.toLocaleString('en-GB'):'—';
+  }
+ }
+ byId('period').onchange=showPeriod;showPeriod();
  statusLine.textContent='';form.hidden=true;report.hidden=false;
  }catch{if(number===request)statusLine.textContent='Unable to load the report. Try again shortly.'}
  finally{if(number===request)form.querySelector('button').disabled=false}
