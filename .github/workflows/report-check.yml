@@ -1,0 +1,80 @@
+name: Check private listing report
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['report.html', '.github/workflows/report-check.yml']
+permissions:
+  contents: read
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: report.html
+          sparse-checkout-cone-mode: false
+      - name: Install browser test driver
+        run: python3 -m pip install playwright==1.56.0
+      - name: Check four viewport sizes with simulated responses
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          from playwright.sync_api import sync_playwright, expect
+          
+          url = 'https://report.invalid/report.html'
+          html = Path('report.html').read_text()
+          periods = ['recent','previous','year_total','total']
+          def counts(values):
+              return dict(zip(periods, values))
+          
+          sample = dict(name='Sample Shop ' + 'W'*130, stats=dict(
+              as_of='2026-12-17', **counts([21,13,48,1234]),
+              activity=dict(views=counts([45,0,45,45]), phone=counts([0,0,0,0]),
+                            directions=counts([2,0,2,2]))))
+          
+          def mock(route):
+              req = route.request
+              if req.url == url:
+                  return route.fulfill(content_type='text/html', body=html)
+              if req.url.endswith('/rest/v1/rpc/read_listing_report') and req.method == 'POST':
+                  code = req.post_data_json['p_code']
+                  return route.fulfill(json=sample) if code == 'a'*64 else route.fulfill(body='null',content_type='application/json')
+              route.abort()
+          
+          with sync_playwright() as pw:
+              browser = pw.chromium.launch(channel='chrome')
+              for width,height in [(320,640),(390,844),(768,1024),(1366,768)]:
+                  page = browser.new_page(viewport=dict(width=width,height=height),service_workers='block')
+                  page.set_default_timeout(5000)
+                  page.route('**/*',mock)
+                  page.goto(url)
+                  def fits():
+                      assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), width
+                      assert page.locator('input:visible,button:visible,select:visible,.row:visible').evaluate_all(
+                          '(els)=>els.every(e=>e.getBoundingClientRect().right<=innerWidth && e.getBoundingClientRect().left>=0 && e.scrollWidth<=e.clientWidth+1)'), width
+                  fits()
+                  for code, message in [('short','complete code'),('b'*64,'invalid or has expired'),('a'*64,None)]:
+                      page.fill('#code',code)
+                      page.click('#access button')
+                      if message:
+                          expect(page.locator('#status')).to_contain_text(message)
+                          expect(page.locator('#report')).to_be_hidden()
+                      expect(page.locator('#code')).to_have_value('')
+                  expect(page.locator('#business')).to_have_text(sample['name'])
+                  for period, clicks in zip(periods,['21','13','48','1,234']):
+                      page.select_option('#period',period)
+                      expect(page.locator('#web')).to_have_text(clicks)
+                      for key,val in [('views','45'),('phone','0'),('directions','2')]:
+                          expect(page.locator('#'+key)).to_have_text('—' if period=='previous' else val)
+                      fits()
+                  page.click('#close')
+                  expect(page.locator('#report')).to_be_hidden()
+                  for key in ['business','date','range','views','web','phone','directions']:
+                      expect(page.locator('#'+key)).to_have_text('')
+                  print('PASS',width,height,'access, periods, layout, close')
+                  page.close()
+              browser.close()
+          PY
