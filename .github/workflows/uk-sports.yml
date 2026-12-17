@@ -11,7 +11,7 @@ jobs:
   build:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -29,7 +29,7 @@ jobs:
           expected=$(awk 'NR==1 {print $1}' uk.md5)
           [[ "$expected" =~ ^[0-9a-fA-F]{32}$ ]]
           # Keep downloaded bytes on transient connection failures instead of restarting 2+ GB.
-          deadline=$((SECONDS + 2700))
+          deadline=$((SECONDS + 5400))
           complete=0
           for attempt in 1 2 3 4; do
             remaining=$((deadline - SECONDS))
