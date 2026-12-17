@@ -80,16 +80,16 @@ a { color: #15803d; }
 </div>
 <form id="registration">
 <label for="business-name">Business name</label>
-<input id="business-name" type="text" required>
+<input id="business-name" maxlength="150" type="text" required>
 
 <label for="business-website">Business website</label>
-<input id="business-website" type="url" placeholder="https://" required>
+<input id="business-website" maxlength="2048" type="url" placeholder="https://" required>
 
 <label for="business-email">Business email</label>
-<input id="business-email" type="email" required>
+<input id="business-email" maxlength="254" type="email" required>
 
 <label for="business-category">Business category</label>
-<input id="business-category" type="text" placeholder="e.g. Gifts, Plumbing" required>
+<input id="business-category" maxlength="100" type="text" placeholder="e.g. Gifts, Plumbing" required>
 
 <label for="business-type">Business type</label>
 <select id="business-type" required style="width:100%;padding:12px;margin-top:8px;">
@@ -239,10 +239,35 @@ form.addEventListener("submit", async function(event) {
   const plan = "founding";
   const getValue = id => document.getElementById(id).value.trim();
 
+  for (const key of ['name','category','description']) {
+    if (!getValue('business-'+key)) {
+      message.textContent = 'Please complete the highlighted field before applying.';
+      document.getElementById('business-'+key).focus();
+      return;
+    }
+  }
+  if (businessType.value !== 'online' && !area.value.trim()) {
+    message.textContent = 'Please enter your town or city.';
+    area.focus();
+    return;
+  }
+  let website;
+  try {
+    const raw = getValue('business-website');
+    website = new URL(raw);
+    if (!/^https?:\/\//i.test(raw) || /[\s\\]/.test(raw) ||
+        website.username || website.password || !website.hostname.includes('.') ||
+        website.hostname.split('.').some(label=>!label || !/^[a-z0-9-]+$/i.test(label)) ||
+        website.href.length > 2048) throw Error();
+  } catch {
+    message.textContent = 'Enter a website address such as https://example.co.uk without spaces or login details.';
+    document.getElementById('business-website').focus();
+    return;
+  }
   const business = {
     id: crypto.randomUUID(),
     business_name: getValue("business-name"),
-    website: getValue("business-website"),
+    website: website.href,
     email: getValue("business-email"),
     category: getValue("business-category"),
     location: publicLocation(),
