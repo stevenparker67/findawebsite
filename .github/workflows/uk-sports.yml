@@ -1,0 +1,122 @@
+name: Build UK sports map
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/uk-sports.yml']
+permissions:
+  contents: write
+concurrency: uk-sports-build
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install extraction tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y osmium-tool
+          pip install 'osmium>=4,<5' 'shapely>=2,<3'
+      - name: Download UK extract and retain sporting facilities
+        run: |
+          url=https://download.geofabrik.de/europe/united-kingdom-latest.osm.pbf
+          curl -fsSL --retry 2 --connect-timeout 30 --max-time 120 "$url.md5" -o uk.md5
+          expected=$(awk 'NR==1 {print $1}' uk.md5)
+          [[ "$expected" =~ ^[0-9a-fA-F]{32}$ ]]
+          # Keep downloaded bytes on transient connection failures instead of restarting 2+ GB.
+          deadline=$((SECONDS + 2700))
+          complete=0
+          for attempt in 1 2 3 4; do
+            remaining=$((deadline - SECONDS))
+            if (( remaining <= 0 )); then break; fi
+            echo "Download attempt $attempt; already retained $(stat -c %s uk.osm.pbf 2>/dev/null || echo 0) bytes"
+            if curl --fail --location --connect-timeout 30 --speed-limit 1024 --speed-time 180 --max-time "$remaining" --continue-at - --output uk.osm.pbf "$url"; then
+              complete=1
+              break
+            fi
+            sleep 10
+          done
+          if (( complete != 1 )); then echo "::error::UK download did not finish within its time budget"; exit 1; fi
+          printf '%s  uk.osm.pbf\n' "$expected" | md5sum --check
+          osmium fileinfo uk.osm.pbf
+          osmium tags-filter uk.osm.pbf 'nwr/leisure=fitness_centre,sports_centre,sports_hall,pitch,stadium,golf_course,swimming_pool,track,ice_rink,horse_riding,climbing,bowling_alley' 'nwr/club=sport' 'nwr/amenity=dojo' -o filtered.osm.pbf
+          rm uk.osm.pbf
+      - name: Validate facilities and split into local map tiles
+        run: |
+          python - <<'PY'
+          import sys,json,math,collections,re
+          from pathlib import Path
+          sys.path.insert(0,'scripts')
+          import extract_amenities as osm
+          groups={
+           'gym':'fitness fitness_centre weightlifting bodybuilding crossfit powerlifting',
+           'swim':'swimming diving',
+           'football':'soccer futsal',
+           'golf':'golf',
+           'bowls':'bowls lawn_bowls crown_green_bowls',
+           'tennis':'tennis',
+           'cricket':'cricket',
+           'rugby':'rugby rugby_union rugby_league',
+           'combat':'boxing martial_arts karate judo taekwondo kickboxing wrestling aikido mma jiu_jitsu',
+           'yoga':'yoga pilates',
+          }
+          mapping={s:key for key,items in groups.items() for s in items.split()}
+          def classify(t):
+           if t.get('access') in ('no','private','military','residents') or t.get('building') in ('school','house','residential') or t.get('amenity') in ('school','college','prison'):return []
+           leisure=t.get('leisure','')
+           if leisure not in ('fitness_centre','sports_centre','sports_hall','pitch','stadium','golf_course','swimming_pool','track','ice_rink','horse_riding','climbing','bowling_alley') and t.get('club')!='sport' and t.get('amenity')!='dojo':return []
+           if leisure=='swimming_pool' and t.get('access') not in ('yes','public','permissive','customers') and not t.get('name'):return []
+           tags=set(re.split('[;,]',t.get('sport','').lower().replace(' ','')))
+           kinds={mapping[s] for s in tags if s in mapping}
+           if leisure=='fitness_centre' and not kinds:kinds.add('gym')
+           if leisure=='golf_course':kinds.add('golf')
+           if leisure=='swimming_pool':kinds.add('swim')
+           if t.get('amenity')=='dojo':kinds.add('combat')
+           if leisure=='bowling_alley':return ['other']
+           return sorted(kinds or {'other'})
+          osm.CATEGORIES=set(groups)|{'other'}
+          def one(t):
+           kinds=classify(t)
+           return '|'.join(kinds) if kinds else None
+          class Allowed:
+           def __contains__(self,v):return bool(v)
+          osm.CATEGORIES=Allowed()
+          osm.category=one
+          h=osm.Extractor()
+          h.apply_file('filtered.osm.pbf',locations=True,idx='flex_mem')
+          h.finish()
+          out=Path('sports-out');out.mkdir()
+          tiles=collections.defaultdict(list);counts=collections.Counter();seen=set()
+          for p in h.rows:
+           y,x=p['lat'],p['lon']
+           if not (49<y<62 and -9<x<3):continue
+           key=p['osm_type'],p['id']
+           if key in seen:continue
+           seen.add(key)
+           counts.update(p['category'].split('|'))
+           tiles[f'{math.floor(y*4)}_{math.floor(x*4)}'].append(p)
+          assert len(seen)>1000 and all(counts[g]>0 for g in groups),counts
+          def save(name,data):
+           (out/(name+'.json')).write_text(json.dumps(data,ensure_ascii=False,separators=(',',':')))
+          for k,v in tiles.items():save(k,{'places':v})
+          save('manifest',dict(schema=1,source='Geofabrik UK / OpenStreetMap',attribution='© OpenStreetMap contributors',license='https://opendatacommons.org/licenses/odbl/1-0/',total=len(seen),categories=counts,tiles={k:len(v) for k,v in tiles.items()}))
+          assert sum(f.stat().st_size for f in out.iterdir())<64000000
+          print('Sports venues:',len(seen),counts)
+          PY
+      - name: Publish only validated sporting facilities
+        run: |
+          mkdir -p data/uk-sports
+          cp sports-out/*.json data/uk-sports/
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/uk-sports
+          if ! git diff --cached --quiet; then
+            git commit -m "Publish validated UK sport venues with OSM attribution"
+            git pull --rebase origin main
+            git push origin HEAD:main
+          fi
