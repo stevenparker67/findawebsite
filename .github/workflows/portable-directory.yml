@@ -1,0 +1,33 @@
+name: Verify portable directory build
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['tools/build_directory.py', '.github/workflows/portable-directory.yml']
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*.html
+            /*.js
+            /uk-town-centres.json
+            /tools/build_directory.py
+            /data/london-amenities.json
+            /data/uk-amenities/
+            /data/uk-sports/
+      - name: Check every listed map tile and stage public files
+        run: python3 tools/build_directory.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: directory-site
+          path: dist/
+          retention-days: 3
+          if-no-files-found: error
