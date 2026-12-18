@@ -46,5 +46,17 @@ jobs:
                       if path=='register.html':assert p.evaluate('!!window.serviceAreas')
                       assert len(p.frames)==1 and not errors,(path,errors)
                   print('Verified seven live pages',width)
+                  assert p.locator('#guest-create').count()==1 and not p.locator('#guest-create').is_visible()
+                  for choice in ['3','6','12','']:
+                      suffix='#guest='+choice+'.00000000-0000-4000-8000-000000000456' if choice else ''
+                      p.goto('https://findukbusiness.co.uk/register.html'+suffix)
+                      p.reload()
+                      if choice=='12':
+                          assert not p.locator('#registration').is_visible()
+                      else:
+                          assert p.locator('#registration').is_visible()
+                          assert (choice or '12')+' months free' in p.locator('.offer').inner_text()
+                      assert p.evaluate('document.documentElement.scrollWidth<=innerWidth+1') and not errors
+                  print('Live guest and founding forms, no submissions',width)
                   p.close()
           PY
