@@ -1,4 +1,6 @@
 """Stage only the directory's public web files. Run from the repository root."""
+import base64
+import hashlib
 import json
 import re
 import shutil
@@ -26,6 +28,35 @@ def copy(name):
 
 for name in ["beta.html","privacy.html","terms.html","report.html","service-areas.js","listing-photo.js","index.html","register.html","reviews.html","uk-town-centres.json","data/london-amenities.json"]:
     copy(name)
+
+# Only the reviewed page scripts may run on pages that handle private data.
+def script_digest(data):
+    return 'sha256-' + base64.b64encode(hashlib.sha256(data).digest()).decode('ascii')
+
+headers = []
+for page in ('reviews.html', 'report.html'):
+    file = out / page
+    html = file.read_text(encoding='utf-8')
+    inline = re.findall(r'<script>(.*?)</script>', html, re.S)
+    if len(inline) != 1:
+        raise ValueError(f'Expected one inline script in {page}')
+    hashes = [script_digest(inline[0].encode('utf-8'))]
+    if page == 'reviews.html':
+        photo = '<script src="listing-photo.js?v=1">'
+        if html.count(photo) != 1:
+            raise ValueError('Check the listing photo script before publishing')
+        digest = script_digest((out / 'listing-photo.js').read_bytes())
+        hashes.append(digest)
+        html = html.replace(photo, f'<script src="listing-photo.js?v=1" integrity="{digest}">')
+        file.write_text(html, encoding='utf-8')
+    scripts = ' '.join(f"'{value}'" for value in hashes)
+    policy = (
+        f"default-src 'none'; script-src {scripts}; style-src 'unsafe-inline'; "
+        "img-src data: blob:; connect-src https://ogjavfzcfihsmghxchxi.supabase.co; "
+        "base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+    )
+    headers.extend([f'/{page}', f'  Content-Security-Policy: {policy}'])
+(out / '_headers').write_text('\n'.join(headers) + '\n', encoding='utf-8')
 
 # The repository's sitemap is for GitHub Pages. Build a separate one for Netlify.
 # Keep review, admin and private reporting pages out of this list.
