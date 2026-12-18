@@ -63,8 +63,15 @@ for page in ('index.html', 'register.html', 'beta.html', 'privacy.html', 'terms.
     if len(inline) != (0 if page in ('privacy.html', 'terms.html') else 1):
         raise ValueError(f'Review inline scripts in {page}')
     sources = [f"'{script_digest(code.encode())}'" for code in inline]
-    if page in ('index.html', 'register.html'):
-        sources.append("'self'")
+    # Only allow the specific local scripts shipped in this build.
+    for asset in re.findall(r'<script src="([a-z0-9-]+\.js)\?v=1">', html):
+        if asset not in ('service-areas.js', 'listing-photo.js'):
+            raise ValueError(f'Unexpected script {asset} on {page}')
+        digest = script_digest((out / asset).read_bytes())
+        sources.append(f"'{digest}'")
+        tag = f'<script src="{asset}?v=1"'
+        html = html.replace(tag + '>', tag + f' integrity="{digest}">')
+    (out / page).write_text(html, encoding='utf-8')
     if page == 'index.html':
         sources.extend(['https://unpkg.com/leaflet@1.9.4/dist/leaflet.js',
                         'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2'])
