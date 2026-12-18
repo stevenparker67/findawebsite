@@ -83,7 +83,7 @@ a { color: #15803d; }
 <input id="business-name" maxlength="150" type="text" required>
 
 <label for="business-website">Business website</label>
-<input id="business-website" maxlength="2048" type="url" placeholder="https://" required>
+<input id="business-website" maxlength="2048" type="text" inputmode="url" autocomplete="url" autocapitalize="none" spellcheck="false" placeholder="www.example.co.uk" required>
 
 <label for="business-email">Business email</label>
 <input id="business-email" maxlength="254" type="email" required>
@@ -254,14 +254,16 @@ form.addEventListener("submit", async function(event) {
   }
   let website;
   try {
-    const raw = getValue('business-website');
+    const entered = getValue('business-website');
+    const raw = /^https?:\/\//i.test(entered) ? entered : 'https://' + entered;
+    if (!/^https?:\/\/[^/:?#@]+(?::\d+)?(?:[/?#]|$)/i.test(raw)) throw Error();
     website = new URL(raw);
     if (!/^https?:\/\//i.test(raw) || /[\s\\]/.test(raw) ||
         website.username || website.password || !website.hostname.includes('.') ||
         website.hostname.split('.').some(label=>!label || !/^[a-z0-9-]+$/i.test(label)) ||
         website.href.length > 2048) throw Error();
   } catch {
-    message.textContent = 'Enter a website address such as https://example.co.uk without spaces or login details.';
+    message.textContent = 'Enter a website address such as www.example.co.uk without spaces or login details.';
     document.getElementById('business-website').focus();
     return;
   }
