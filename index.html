@@ -73,6 +73,9 @@ footer {
   font-size: 13px;
 }
 .category-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.category-grid button{background:white;color:#183047;border:1px solid #ccd5df;margin:0;padding:12px 4px;min-height:78px;font-size:14px}.category-grid button[aria-pressed="true"]{border:2px solid #087d65;background:#e6f6ef}.category-grid span{display:block;font-size:24px;margin-bottom:5px}
+.route-links{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}
+.route-links small{width:100%;font-size:13px;color:#183047}
+.route-links a,.business .route-links a,.leaflet-popup-content .route-links a{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;min-height:44px;background:#e3f5ed;color:#07503c;border:1px solid #84bba8;border-radius:9px;padding:7px 10px;font-size:14px;font-weight:600;margin:0;width:auto;text-decoration:underline}
 </style>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
 </head>
@@ -204,8 +207,11 @@ async function updateMap(matches) {
       mobile++;
     } else if (b.business_type==='physical' && Number.isFinite(b.map_latitude) && Number.isFinite(b.map_longitude)) {
       const point=[b.map_latitude,b.map_longitude];
-      const popup=document.createElement('strong');
-      popup.textContent=b.name;
+      const popup=document.createElement('div');
+      const heading=document.createElement('strong');
+      heading.textContent=b.name;
+      popup.appendChild(heading);
+      addRoutes(popup,point[0],point[1],b.id);
       L.marker(point,{icon:businessIcon(false),title:b.name+' · Public premises'}).bindPopup(popup).addTo(pins);
       points.push(point);
       premises++;
@@ -329,16 +335,7 @@ document.getElementById("load-amenities").addEventListener("click", async () => 
         name.textContent+=' · '+types.join(', ');
       }
       label.appendChild(name);
-      const directions = document.createElement("a");
-      const url = new URL("https://www.google.com/maps/dir/");
-      url.searchParams.set("api", "1");
-      url.searchParams.set("destination", lat + "," + lon);
-      directions.href = url.href;
-      directions.target = "_blank";
-      directions.rel = "noopener noreferrer";
-      directions.textContent = "Directions to map pin";
-      directions.style.display = "block";
-      label.appendChild(directions);
+      addRoutes(label,lat,lon);
       if (typeof place.name === "string" && place.name.trim()) {
         const lookup = document.createElement("a");
         const search = new URL("https://www.google.com/maps/search/");
@@ -366,6 +363,29 @@ document.getElementById("load-amenities").addEventListener("click", async () => 
   }
 });
 let visitorPosition = null;
+function addRoutes(parent,lat,lon,businessId) {
+  if (!Number.isFinite(lat)||!Number.isFinite(lon)||Math.abs(lat)>90||Math.abs(lon)>180) return;
+  const routes=document.createElement('div');
+  routes.className='route-links';
+  const title=document.createElement('small');
+  title.textContent='Plan a route in Google Maps';
+  routes.appendChild(title);
+  for(const [mode,label] of [['driving','Drive'],['walking','Walk'],['transit','Public transport']]) {
+    const link=document.createElement('a');
+    const url=new URL('https://www.google.com/maps/dir/');
+    url.searchParams.set('api','1');
+    url.searchParams.set('destination',lat+','+lon);
+    url.searchParams.set('travelmode',mode);
+    link.href=url.href;
+    link.target='_blank';
+    link.rel='noopener noreferrer';
+    link.textContent=label;
+    link.setAttribute('aria-label',label+' to this pin in Google Maps (opens externally)');
+    if(businessId) countTap(link,businessId,'directions');
+    routes.appendChild(link);
+  }
+  parent.appendChild(routes);
+}
 function distanceMiles(lat, lon) {
   const rad = n => n * Math.PI / 180;
   const a = Math.sin(rad(lat - visitorPosition.latitude)/2)**2 + Math.cos(rad(visitorPosition.latitude))*Math.cos(rad(lat))*Math.sin(rad(lon - visitorPosition.longitude)/2)**2;
@@ -713,17 +733,7 @@ if (b.founding_business === true) {
       distance.textContent = distanceMiles(b.map_latitude,b.map_longitude).toFixed(1) + " miles away (straight-line)";
       card.appendChild(distance);
     }
-    const directions = document.createElement("a");
-    const destination = new URL("https://www.google.com/maps/dir/");
-    destination.searchParams.set("api", "1");
-    destination.searchParams.set("destination", b.map_latitude + "," + b.map_longitude);
-    directions.href = destination.href;
-    directions.target = "_blank";
-    directions.rel = "noopener noreferrer";
-    directions.textContent = "Directions to map pin";
-    directions.style.cssText = "display:block;margin-top:12px;";
-    countTap(directions,b.id,'directions');
-    card.appendChild(directions);
+    addRoutes(card,b.map_latitude,b.map_longitude,b.id);
     const routeNote = document.createElement("small");
     routeNote.textContent = "Google Maps may label a nearby business. Confirm the destination before travelling.";
     card.appendChild(routeNote);
