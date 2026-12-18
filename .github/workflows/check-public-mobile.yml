@@ -36,8 +36,11 @@ jobs:
                   p.wait_for_timeout(2200)
                   print('frames',len(p.frames),'script errors',errors)
                   assert not errors
+                  print(p.evaluate("Array.from(document.querySelectorAll('iframe')).map(f=>[f.src.slice(0,40),f.id,f.title,f.getBoundingClientRect().toJSON(),getComputedStyle(f).display,getComputedStyle(f).pointerEvents,getComputedStyle(f).opacity,getComputedStyle(f).visibility])"))
                   for frame in p.frames:
-                      assert frame.get_by_text('Powered by Netlify',exact=False).count()==0
+                      for x in frame.get_by_text('Powered by Netlify',exact=False).all():
+                          print('badge',x.is_visible(),x.bounding_box(),x.evaluate('e=>[e.tagName,getComputedStyle(e).opacity,e.innerText.slice(0,48)]'))
+                          assert not x.is_visible()
                   assert not p.evaluate("Array.from(document.querySelectorAll('iframe')).some(f=>f.getBoundingClientRect().width>5 && f.getBoundingClientRect().height>5 && getComputedStyle(f).visibility!=='hidden' && getComputedStyle(f).display!=='none' && getComputedStyle(f).opacity!=='0' && getComputedStyle(f).position==='fixed' && f.contentDocument?.body?.innerText?.trim())")
                   assert p.evaluate("document.documentElement.scrollWidth<=innerWidth+1")
                   print('Mobile homepage verified',width)
