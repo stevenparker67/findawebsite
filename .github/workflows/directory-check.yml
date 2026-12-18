@@ -2,8 +2,8 @@ name: Check directory journeys
 on:
   workflow_dispatch:
   push:
-    branches: [main]
-    paths: ['*.html', '*.js', '.github/workflows/directory-check.yml']
+    branches: [main, check-mobile-script-policy]
+    paths: ['tools/build_directory.py', '*.html', '*.js', '.github/workflows/directory-check.yml']
 permissions:
   contents: read
 jobs:
@@ -17,6 +17,7 @@ jobs:
           sparse-checkout: |
             /*.html
             /*.js
+            /tools/build_directory.py
           sparse-checkout-cone-mode: false
       - run: python3 -m pip install playwright==1.56.0 Pillow
       - name: Exercise seven pages with isolated responses
@@ -25,6 +26,21 @@ jobs:
           from playwright.sync_api import sync_playwright
           import json, pathlib,io
           from PIL import Image
+          import subprocess
+          # Exercise the actual response headers without downloading nationwide map data.
+          for name in ['uk-town-centres.json','data/london-amenities.json']:
+           file=pathlib.Path(name)
+           file.parent.mkdir(exist_ok=True)
+           if not file.exists():file.write_text('[]')
+          for kind in ['sports','amenities']:
+           folder=pathlib.Path('data/uk-'+kind)
+           folder.mkdir(exist_ok=True)
+           (folder/'manifest.json').write_text('{"schema":1,"tiles":{"0_0":1}}')
+           (folder/'0_0.json').write_text('{"places":[{}]}')
+          subprocess.run(['python3','tools/build_directory.py'],check=True)
+          root=pathlib.Path('dist')
+          lines=(root/'_headers').read_text().splitlines()
+          policies=dict(zip(lines[::2],[line.split(': ',1)[1] for line in lines[1::2]]))
           fixture={"name":"QA sample","stats":{"as_of":"2026-12-18","total":1,"recent":1,"activity":{"phone":{"total":0,"recent":0,"previous":0,"year_total":0},"views":{"total":0,"recent":0,"previous":0,"year_total":0},"directions":{"total":0,"recent":0,"previous":0,"year_total":0}},"previous":0,"year_total":1}}
           from urllib.parse import urlsplit
           photo=io.BytesIO()
@@ -32,8 +48,12 @@ jobs:
           def handle(r):
            u=urlsplit(r.request.url)
            if u.hostname=='localhost':
-            f=pathlib.Path(u.path[1:])
-            if f.parent==pathlib.Path('.') and f.suffix in ['.html','.js'] and f.is_file():return r.fulfill(path=str(f))
+            f=root/(u.path[1:] or 'index.html')
+            if f.parent==root and f.is_file():
+             if f.suffix=='.js':return r.fulfill(path=str(f))
+             if f.suffix=='.html':
+              probe='<iframe hidden id="probe" srcdoc="<script>parent.untrustedRan=true</script>"></iframe>'
+              return r.fulfill(body=f.read_text()+probe,content_type='text/html',headers={'Content-Security-Policy':policies[u.path]})
            if u.path.endswith('read_listing_report'):return r.fulfill(json=fixture)
            if u.path.endswith('apply_listing'):
             body=r.request.post_data_json
@@ -50,17 +70,25 @@ jobs:
            b=pl.chromium.launch(channel='chrome')
            for w in [360,768,1366]:
             p=b.new_page(viewport={'width':w,'height':830});p.set_default_timeout(5000)
+            p.context.grant_permissions(['geolocation'])
+            p.context.set_geolocation({'latitude':51.5,'longitude':0})
             p.route('**/*',handle)
             errors=[]
             p.on('pageerror',lambda e:errors.append(str(e)))
             p.add_init_script("""window.supabase={createClient:()=>({from:()=>({select:()=>({eq:async()=>({data:[{id:'test',business_name:'Demo Baker',category:'Baker',location:'UK Online',business_type:'online',description:'Demo',website:'https://example.org'}]})})})})}""")
             for page in ['index','privacy','terms','beta','report','register','reviews']:
              p.goto('http://localhost/'+page+'.html')
+             assert not p.evaluate('Boolean(window.untrustedRan)'),page
              diff=p.evaluate('document.documentElement.scrollWidth-innerWidth')
              assert diff<=1,(w,page,'overflow',diff)
              if page=='index':
-              p.fill('#keyword','Baker');p.click('button[onclick="searchBusinesses()"]')
+              p.fill('#keyword','Baker');p.click('#search-directory')
               p.get_by_text('Demo Baker',exact=True).first.wait_for()
+              p.click('#use-location')
+              p.wait_for_selector('#nearby-radius:enabled')
+              p.select_option('#nearby-radius',index=1)
+              p.click('#reset-directory')
+              assert not p.input_value('#keyword') and not p.input_value('#nearby-radius')
              if page=='beta':
               p.fill('#town','Dartford');p.select_option('#topic','map');p.select_option('#outcome','suggestion');p.click('#feedback button')
               assert 'describe' in p.inner_text('#result')
