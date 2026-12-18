@@ -122,12 +122,10 @@ function application(row){
    const details=document.createElement('details'),title=document.createElement('summary'),reason=document.createElement('p');
    title.textContent='Full areas or offer limit';
    reason.textContent=row.blocked;details.append(title,reason);el.append(details);
-  }else if(row.was_waiting && ['monthly','yearly'].includes(row.plan)){
-   const label=document.createElement('label'),link=document.createElement('input');
-   label.textContent='Place available. Share privately with this applicant only after confirming their chosen plan.';
-   const url=new URL(row.plan==='yearly'?'https://buy.stripe.com/cNicN6cON2Kj0gD4oSdUY01':'https://buy.stripe.com/9B600keWVgB97J55sWdUY00?prefilled_promo_code=WELCOME99');
-   url.searchParams.set('client_reference_id',row.id);
-   link.readOnly=true;link.value=url.href;link.onclick=()=>link.select();label.append(link);el.append(label);
+  }else{
+   const note=document.createElement('p');
+   note.textContent='Paid registrations are paused. Do not request payment or send checkout links.';
+   el.append(note);
   }
  }else if(row.was_waiting) type.textContent+=' · Released from waiting list';
  let photoChecked=null;
