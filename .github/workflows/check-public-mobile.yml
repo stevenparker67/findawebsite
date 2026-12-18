@@ -1,0 +1,45 @@
+name: Public mobile display check
+on:
+  push:
+    branches: [check-mobile-script-policy]
+    paths: ['.github/workflows/check-public-mobile.yml']
+permissions:
+  contents: read
+jobs:
+  public-mobile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - run: python3 -m pip install playwright==1.56.0
+      - name: Verify public homepage in a fresh mobile browser
+        run: |
+          python3 - <<'PY'
+          from playwright.sync_api import sync_playwright
+          from urllib.parse import urlsplit
+          def safe(r):
+              u = urlsplit(r.request.url)
+              if r.request.method=='GET' and u.scheme=='https' and u.hostname in ('findukbusiness.co.uk','cdn.jsdelivr.net','unpkg.com') and r.request.resource_type in ('document','script','stylesheet','font'):
+                  return r.continue_()
+              return r.abort()
+          with sync_playwright() as pw:
+              b=pw.chromium.launch(channel='chrome')
+              for width in [360,393]:
+                  p=b.new_page(viewport={'width':width,'height':780},is_mobile=True,has_touch=True)
+                  p.route('**/*',safe)
+                  errors=[]
+                  p.on('pageerror',lambda e:errors.append(type(e).__name__))
+                  resp=p.goto('https://findukbusiness.co.uk/',wait_until='load')
+                  policy=resp.headers.get('content-security-policy','')
+                  print(width,resp.status,'policy',bool(policy),'search button',p.locator('#search-directory').count())
+                  assert resp.ok and 'script-src' in policy and "'unsafe-inline'" not in policy
+                  p.wait_for_function("typeof searchBusinesses==='function' && !!window.L && !!window.supabase && !!window.serviceAreas",timeout=12000)
+                  p.wait_for_timeout(2200)
+                  print('frames',len(p.frames),'script errors',errors)
+                  assert not errors
+                  for frame in p.frames:
+                      assert frame.get_by_text('Powered by Netlify',exact=False).count()==0
+                  assert not p.evaluate("Array.from(document.querySelectorAll('iframe')).some(f=>f.getBoundingClientRect().width>5 && f.getBoundingClientRect().height>5 && getComputedStyle(f).visibility!=='hidden' && getComputedStyle(f).display!=='none' && getComputedStyle(f).opacity!=='0' && getComputedStyle(f).position==='fixed' && f.contentDocument?.body?.innerText?.trim())")
+                  assert p.evaluate("document.documentElement.scrollWidth<=innerWidth+1")
+                  print('Mobile homepage verified',width)
+                  p.close()
+          PY
