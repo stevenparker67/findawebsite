@@ -32,7 +32,7 @@ button:disabled{opacity:.6}
 <form id="editor" hidden>
 <h2>Edit public listing</h2><p id="locked"></p>
 <label>Business name<input id="edit-name" maxlength="150" required></label>
-<label>Website<input id="edit-site" type="url" maxlength="2048" required></label>
+<label>Website<input id="edit-site" type="text" inputmode="url" autocapitalize="none" spellcheck="false" placeholder="www.example.co.uk" maxlength="2048" required></label>
 <label>Description<textarea id="edit-desc" rows="5" maxlength="500" required></textarea></label>
 <label>Public phone<input id="edit-phone" type="tel" maxlength="25"></label>
 <label><input type="checkbox" id="edit-open"> 24-hour service</label>
@@ -276,7 +276,20 @@ editor.onsubmit=async e=>{
  const change={id:editRow.id,revision:editRow.revision,business_name:byId('edit-name').value.trim(),
   website:byId('edit-site').value.trim(),description:byId('edit-desc').value.trim(),
   public_phone:byId('edit-phone').value.trim()||null,service_24_hours:byId('edit-open').checked};
- if(!/^https?:\/\//i.test(change.website)){msg.textContent='Use a website starting with https:// or http://';return}
+ try {
+    const entered = change.website;
+    const raw = /^https?:\/\//i.test(entered) ? entered : 'https://' + entered;
+    if (!/^https?:\/\/[^/:?#@]+(?::\d+)?(?:[/?#]|$)/i.test(raw)) throw Error();
+    const website = new URL(raw);
+    if (!/^https?:\/\//i.test(raw) || /[\s\\]/.test(raw) ||
+        website.username || website.password || !website.hostname.includes('.') ||
+        website.hostname.split('.').some(label=>!label || !/^[a-z0-9-]+$/i.test(label)) ||
+        website.href.length > 2048) throw Error();
+    change.website = website.href;
+ } catch {
+    msg.textContent='Enter a website such as www.example.co.uk without spaces or login details.';
+    byId('edit-site').focus();return;
+ }
  if(change.public_phone&&!/^[+0-9][0-9 ()-]{6,24}$/.test(change.public_phone)){msg.textContent='Check the public phone number.';return}
  if(byId('delete-picture').checked){
   if(replacement.data){msg.textContent='Untick Delete existing picture to save the replacement.';return}
