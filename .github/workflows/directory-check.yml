@@ -2,7 +2,7 @@ name: Check directory journeys
 on:
   workflow_dispatch:
   push:
-    branches: [main, check-mobile-script-policy]
+    branches: [main, check-guest-offers, check-mobile-script-policy]
     paths: ['tools/build_directory.py', '*.html', '*.js', '.github/workflows/directory-check.yml']
 permissions:
   contents: read
@@ -45,6 +45,7 @@ jobs:
           from urllib.parse import urlsplit
           photo=io.BytesIO()
           Image.new('RGB',(1400,950),'teal').save(photo,'PNG')
+          invite='00000000-0000-4000-8000-000000000123'
           def handle(r):
            u=urlsplit(r.request.url)
            if u.hostname=='localhost':
@@ -55,14 +56,20 @@ jobs:
               probe='<iframe hidden id="probe" srcdoc="<script>parent.untrustedRan=true</script>"></iframe>'
               return r.fulfill(body=f.read_text()+probe,content_type='text/html',headers={'Content-Security-Policy':policies[u.path]})
            if u.path.endswith('read_listing_report'):return r.fulfill(json=fixture)
+           if u.path.endswith('issue_guest_invite'):
+            assert r.request.post_data_json['p_months'] in (3,6)
+            return r.fulfill(json=invite)
            if u.path.endswith('apply_listing'):
             body=r.request.post_data_json
+            if body['p_plan'] in ('guest3','guest6'):
+             assert body['p_data']['invite']==invite and not body['p_data']['founding_requested']
+             return r.fulfill(json='received')
             assert body['p_plan']=='founding' and body['p_data']['photo_jpeg'].startswith('/9j/')
             assert 'Kent' in body['p_data']['location']
             return r.fulfill(json='waiting')
            if u.path.endswith('beta_feedback') and r.request.method=='POST':return r.fulfill(status=201,body='')
            if '/auth/v1/token' in u.path:return r.fulfill(json={'access_token':'dummy'})
-           if u.path.endswith('trade_dashboard'):return r.fulfill(json={'applications':[],'limits':[]})
+           if u.path.endswith('trade_dashboard'):return r.fulfill(json={'applications':[dict(id='test',business_name='Example',guest_months=3,founding_requested=False,payment_status='unpaid',business_type='physical',category='Test',location='London')],'limits':[]})
            if u.path.endswith('founding_reminders'):return r.fulfill(json=[dict(name='Demo',id='1',stage=7,remaining=6,contact='qa@example.org',expires='2026-12-24T12:00:00Z',stats=fixture['stats'])])
            if u.hostname and u.hostname.endswith('supabase.co'):return r.fulfill(json=[])
            return r.abort()
@@ -108,9 +115,24 @@ jobs:
                p.wait_for_selector('#photo-preview')
               upload();p.click('#remove-photo');assert p.is_hidden('#photo-preview');upload()
               p.click('button[type=submit]');p.get_by_text('You’re on the free waiting list',exact=False).wait_for()
+              for term in ['3','6']:
+               p.goto('http://localhost/register.html#guest='+term+'.'+invite)
+               p.get_by_text('Apply for '+term+' months free',exact=True).wait_for()
+               for k,v in dict(name='QA sample',website='https://example.org',email='qa@example.org',category='Baker',description='Test listing').items():p.fill('#business-'+k,v)
+               p.select_option('#business-type','online')
+               p.click('button[type=submit]')
+               p.get_by_text('Your application for '+term+' months free is awaiting approval.',exact=True).wait_for()
+               p.goto('http://localhost/terms.html')
              if page=='reviews':
               p.fill('#email','qa@example.org');p.fill('#password','example');p.click('#login button')
               p.wait_for_selector('#logout')
+              assert 'Approve 3 months free' in p.inner_text('#applications')
+              p.click('#invitations summary')
+              for term in ['3','6']:
+               p.select_option('#guest-term',term)
+               p.click('#guest-create');p.wait_for_selector('#guest-link')
+               assert p.input_value('#guest-link')=='https://findukbusiness.co.uk/register.html#guest='+term+'.'+invite
+               assert p.evaluate('document.documentElement.scrollWidth-innerWidth')<=1
               p.wait_for_function("document.querySelector('#notice-summary').textContent.includes('1 due')")
               assert 'Demo' in p.locator('#notices textarea').first.input_value()
               assert not p.locator('[href*="buy.stripe.com"]').count()

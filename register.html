@@ -152,6 +152,19 @@ const databaseKey = "sb_publishable_95QFqDHmEn2tDFscVXnIUA_vk2GzmaA";
 const form = document.getElementById("registration");
 const message = document.getElementById("message");
 
+const inviteHash=window.location.hash;
+const guest=/^#guest=([36])\.([a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12})$/.exec(inviteHash);
+if(inviteHash.startsWith('#guest')){
+ const offer=document.querySelector('.offer');
+ offer.replaceChildren();
+ const title=document.createElement('h2'),details=document.createElement('p');
+ title.textContent=guest?'Private invitation':'Incomplete invitation';
+ details.textContent=guest?guest[1]+' months free from approval. This is separate from the 12-month founding offer. No card, automatic renewal or charge. Local trade limits apply.':'Ask for the complete invitation link before applying.';
+ offer.append(title,details);
+ if(!guest)form.hidden=true;
+ else form.querySelector('button[type=submit]').textContent='Apply for '+guest[1]+' months free';
+}
+window.addEventListener('hashchange',()=>window.location.reload());
 const photo=listingPhoto(form);
 const businessType = document.getElementById("business-type");
 const area = document.getElementById("business-location");
@@ -214,7 +227,7 @@ function updateArea() {
   document.getElementById('mobile-coverage').hidden=!isMobile();
   document.getElementById('location-label').textContent=isMobile()?'Main town or city':'Town or city';
   document.getElementById('location-help').textContent=isMobile()?
-    'Your main town is public and determines your one founding place. The map may show an approximate town-centre marker. Enter a town only. Never enter a home address.':
+    'Your main town is public. The map may show an approximate town-centre marker. Enter a town only. Never enter a home address.':
     businessType.value==='online'?'Listed automatically as UK Online.':'Enter your public town or city. Never enter a home address.';
   validateTown();
   checkTown();
@@ -237,7 +250,8 @@ form.addEventListener("submit", async function(event) {
   if (button.disabled) return;
   validateTown();
   if(!area.reportValidity()) return;
-  const plan = "founding";
+  if(window.location.hash!==inviteHash || (inviteHash.startsWith('#guest') && !guest))return;
+  const plan = guest?'guest'+guest[1]:'founding';
   const getValue = id => document.getElementById(id).value.trim();
 
   for (const key of ['name','category','description']) {
@@ -278,7 +292,8 @@ form.addEventListener("submit", async function(event) {
     public_phone: document.getElementById("public-phone").value.trim() || null,
     service_24_hours: document.getElementById("service-24").checked,
     description: getValue("business-description"),
-    founding_requested: true
+    founding_requested: !guest,
+    ...(guest?{invite:guest[2]}:{})
   };
 
   if (photo.data) business.photo_jpeg = photo.data;
@@ -301,6 +316,10 @@ form.addEventListener("submit", async function(event) {
     );
 
     if (!response.ok) {
+      if(guest && response.status===400 && (await response.clone().json().catch(()=>({}))).message==='Invalid or expired invitation'){
+        message.textContent='This invitation is invalid, expired or already used. Check with the person who invited you.';
+        return;
+      }
       if (photo.data && response.status===400) {
         const detail=await response.json().catch(()=>({}));
         message.textContent = /JPEG|photo|frame/i.test(detail?.message || '') ?
@@ -318,7 +337,7 @@ if(state==='waiting'){
   return;
 }
 if(state!=='received') throw Error('Unknown registration result');
-message.textContent = "Your Founding Business application has been received and is awaiting approval.";
+message.textContent = guest?'Your application for '+guest[1]+' months free is awaiting approval.':"Your Founding Business application has been received and is awaiting approval.";
 form.reset();
 message.scrollIntoView({block:'center'});
   } catch (error) {

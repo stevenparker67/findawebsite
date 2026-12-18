@@ -24,6 +24,19 @@ button:disabled{opacity:.6}
 <p role="status" id="status"></p>
 <main hidden><button id="logout">Sign out</button>
 <button id="refresh">Refresh reviews</button>
+<details id="invitations" style="margin:1rem 0">
+<summary style="cursor:pointer;font-weight:700;font-size:1.2rem">Invite a friend</summary>
+<p>Choose the free period before sharing. It starts on approval and uses no founding place. Local trade limits still apply.</p>
+<label for="guest-term">Free advertising</label>
+<select id="guest-term"><option value="3">3 months</option><option value="6">6 months</option></select>
+<button id="guest-create" type="button">Create one-use link</button>
+<p id="guest-status" role="status"></p>
+<div id="guest-result" hidden>
+<label for="guest-link">Private application link</label>
+<input id="guest-link" readonly>
+<button id="guest-copy" type="button">Copy link</button>
+<p>Share privately with one friend. Anyone with this link can apply once within 14 days. Nothing is sent automatically.</p>
+</div></details>
 <details id="management" style="margin-top:1rem">
 <summary style="cursor:pointer;font-size:1.2rem;font-weight:700">Manage listings &amp; activity</summary>
 <p>Approved listings. A view counts once per page load after at least half a listing is visible for one second. Phone and directions figures count taps. Repeat taps and automated activity can affect totals. These are not unique visitors or confirmed visits.</p>
@@ -49,7 +62,7 @@ button:disabled{opacity:.6}
 <p role="status" id="edit-error"></p>
 </form></details>
 <details style="margin-top:1rem">
-<summary id="notice-summary" style="cursor:pointer;font-size:1.2rem;font-weight:700">Founding expiry reminders</summary>
+<summary id="notice-summary" style="cursor:pointer;font-size:1.2rem;font-weight:700">Free listing expiry reminders</summary>
 <p>Checked whenever you open or refresh reviews. Reminders are due 30 and 7 days before expiry. Only the most recent reminder is shown. No emails are sent automatically. Copy the message into your email app, then mark it sent.</p>
 <div id="notices"></div>
 </details>
@@ -98,6 +111,36 @@ async function api(path,data){
  }
  return response.status===204?null:response.json();
 }
+let inviteVersion=0;
+function clearInvite(){
+ inviteVersion++;
+ byId('guest-result').hidden=true;
+ byId('guest-link').value='';
+ byId('guest-status').textContent='';
+ byId('guest-create').disabled=false;
+}
+byId('guest-term').onchange=clearInvite;
+byId('guest-create').onclick=async()=>{
+ clearInvite();
+ const seq=inviteVersion, months=Number(byId('guest-term').value);
+ byId('guest-create').disabled=true;
+ try{
+  const code=await api('/rest/v1/rpc/issue_guest_invite',{p_months:months});
+  if(seq!==inviteVersion)return;
+  if(!/^[a-f0-9-]{36}$/.test(code))throw Error();
+  byId('guest-link').value='https://findukbusiness.co.uk/register.html#guest='+months+'.'+code;
+  byId('guest-result').hidden=false;
+  byId('guest-status').textContent=months+' months free on approval. Link ready.';
+ }catch{if(seq===inviteVersion)byId('guest-status').textContent='Could not confirm the link. Refresh and try again.';}
+ finally{if(seq===inviteVersion)byId('guest-create').disabled=false;}
+};
+byId('guest-copy').onclick=async()=>{
+ const input=byId('guest-link');
+ if(!input.value)return;
+ input.select();
+ try{await navigator.clipboard.writeText(input.value);byId('guest-status').textContent='Link copied.';}
+ catch{byId('guest-status').textContent='Press and hold the selected link to copy it.';}
+};
 function card(parent,title,details){
  const el=document.createElement('article'),heading=document.createElement('h3'),text=document.createElement('p');
  heading.textContent=title;text.textContent=details;el.append(heading,text);byId(parent).append(el);return el;
@@ -105,14 +148,16 @@ function card(parent,title,details){
 function application(row){
  const el=card(row.blocked?'waiting':'applications',row.business_name,[row.business_type,row.location,row.category,row.website,row.email,row.public_phone,row.service_24_hours?'24-hour service':'',row.description].filter(Boolean).join('\n'));
  const form=byId('review').content.firstElementChild.cloneNode(true);
- const founding=row.founding_requested!==false;
+ const months=[3,6].includes(row.guest_months)?row.guest_months:0;
+ const founding=!months && row.founding_requested!==false;
+ const approval=months?'Approve '+months+' months free':founding?'Approve 12 months free':'Approve paid listing';
  const type=document.createElement('strong');
- type.textContent=founding?'Founding Business · 12 months free':'Paid listing · no free allocation';
+ type.textContent=months?'Friend · '+months+' months free · separate from founding places':founding?'Founding Business · 12 months free':'Paid listing · no free allocation';
  el.append(type);
- if(!founding)form.querySelector('option[value=approved]').textContent='Approve paid listing';
- const unpaid=!founding && row.payment_status!=='paid';
+ form.querySelector('option[value=approved]').textContent=approval;
+ const unpaid=!months && !founding && row.payment_status!=='paid';
  const info=document.createElement('p');
- info.textContent=[row.trade,row.plan,row.created_at?new Date(row.created_at).toLocaleDateString('en-GB'):''].filter(Boolean).join(' · ');
+ info.textContent=[row.trade,months?'Invitation':row.plan,row.created_at?new Date(row.created_at).toLocaleDateString('en-GB'):''].filter(Boolean).join(' · ');
  el.append(info);
  if(row.blocked||unpaid){
   form.querySelector('option[value=approved]').remove();
@@ -159,7 +204,7 @@ function application(row){
   if(!reason){msg.textContent='Enter a reason.';return;}
   if(decision==='approved'&&!checks.every(Boolean)){msg.textContent='Complete all three checks before approval.';return;}
   if(decision==='approved' && photoChecked && (photoChecked.disabled||!photoChecked.checked)){msg.textContent='View and check the photo before approving.';return;}
-  if(!confirm((decision==='approved'?(founding?'Approve 12 months free for ':'Approve paid listing for '):'Reject ')+row.business_name+'?'))return;
+  if(!confirm((decision==='approved'?approval+' for ':'Reject ')+row.business_name+'?'))return;
   button.disabled=true;
   try{
    await api('/rest/v1/rpc/review_business',{p_id:row.id,p_decision:decision,p_reason:reason,p_identity:checks[0],p_contact:checks[1],p_listing:checks[2]});
@@ -316,7 +361,7 @@ let noticeRequest=0;
 function clearReminders(){
  noticeRequest++;
  byId('notices').replaceChildren();
- byId('notice-summary').textContent='Founding expiry reminders';
+ byId('notice-summary').textContent='Free listing expiry reminders';
 }
 async function loadReminders(args={}){
  const number=++noticeRequest;
@@ -326,8 +371,8 @@ async function loadReminders(args={}){
   const rows=await api('/rest/v1/rpc/founding_reminders',args);
   if(number!==noticeRequest)return;
   const count=rows.filter(r=>r.stage&&!r.recorded).length;
-  summary.textContent='Founding expiry reminders · '+count+' due';
-  byId('notices').textContent=rows.length?'':'No active free founding listings.';
+  summary.textContent='Free listing expiry reminders · '+count+' due';
+  byId('notices').textContent=rows.length?'':'No active free listings.';
   const date=new Intl.DateTimeFormat('en-GB',{dateStyle:'long',timeStyle:'short',timeZone:'Europe/London'});
   for(const r of rows){
    const end=date.format(new Date(r.expires))+' UK time';
@@ -343,7 +388,7 @@ async function loadReminders(args={}){
    const moreStats=stats?.activity?'\n\nListing views, phone taps and directions taps (tracking from 17 December 2026)\n'+[['views','Listing views'],['phone','Phone taps'],['directions','Directions taps']].map(([k,label])=>label+' · '+stats.activity[k].recent+' in the last 30 days, '+stats.activity[k].year_total+' in the last 365 days').join('\n'):'';
    const activity=stats&&[stats.recent,stats.year_total].every(Number.isSafeInteger)?
     'Your recorded website clicks\nLast 30 days · '+stats.recent+'\nLast 365 days · '+stats.year_total+moreStats+'\n\nFigures up to '+new Date(stats.as_of+'T12:00:00Z').toLocaleDateString('en-GB',{timeZone:'Europe/London'})+' include today. Views count once per page load when at least half the listing is on screen for a second. Repeat visits and automated activity can affect totals. Taps don’t confirm visits, calls, journeys or sales.\n\n':'';
-   message.value='Your free Find UK Business listing ends soon\n\nHello '+r.name+',\n\n'+activity+'Your free founding listing ends on '+end+'. You won’t be charged automatically. Your listing will disappear from search when the free period ends unless you renew. If you’d like to keep advertising, please reply to this email.\n\nThank you,\nFind UK Business';
+   message.value='Your free Find UK Business listing ends soon\n\nHello '+r.name+',\n\n'+activity+'Your free listing ends on '+end+'. You won’t be charged automatically. Your listing will disappear from search when the free period ends unless you renew. If you’d like to keep advertising, please reply to this email.\n\nThank you,\nFind UK Business';
    const done=document.createElement('button');
    done.textContent='Mark as already sent';
    done.onclick=()=>{
@@ -361,6 +406,7 @@ async function loadReminders(args={}){
 }
 
 function clearSession(){
+ clearInvite();byId('invitations').open=false;
  clearReminders();
  resetManagement();
  clearCheck();cap.reset();byId('waiting').replaceChildren();byId('raised').replaceChildren();
