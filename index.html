@@ -99,8 +99,8 @@ footer {
     <p id="distance-status" role="status"></p>
 <label for="nearby-radius" style="display:block;text-align:left;">Distance to public premises</label><select id="nearby-radius" disabled style="width:100%;padding:12px;"><option value="">Any distance</option><option value="5">Within 5 miles</option><option value="10">Within 10 miles</option><option value="25">Within 25 miles</option><option value="50">Within 50 miles</option></select><p style="font-size:13px;">Distance limits apply to public premises only. Mobile services match listed towns and supported regions. Try a town and county for shared names, e.g. Ashford, Kent. Coverage is incomplete; online businesses remain nationwide.</p>
     <label style="display:block;text-align:left;"><input id="only-24" type="checkbox" style="width:auto;"> 24-hour services only</label>
-    <button onclick="searchBusinesses()">Search businesses</button>
-    <button type="button" style="background:white;color:#183047;border:1px solid #ccd5df;" onclick="document.getElementById('keyword').value='';document.getElementById('location').value='';selectCategory('');document.getElementById('only-24').checked=false;document.getElementById('nearby-radius').value='';searchBusinesses();">Clear search</button>
+    <button id="search-directory">Search businesses</button>
+    <button type="button" style="background:white;color:#183047;border:1px solid #ccd5df;" id="reset-directory">Clear search</button>
   </div>
 </section>
 
@@ -785,6 +785,8 @@ for (const id of ["keyword", "location"]) {
 }
 
 document.getElementById("result-count").textContent = "Choose a category or search to discover businesses.";
+document.getElementById("search-directory").addEventListener("click", () => { searchBusinesses() });
+document.getElementById("reset-directory").addEventListener("click", () => { document.getElementById('keyword').value='';document.getElementById('location').value='';selectCategory('');document.getElementById('only-24').checked=false;document.getElementById('nearby-radius').value='';searchBusinesses(); });
 </script>
 <footer style="background:#102c42;color:white;text-align:center;padding:25px;">
   <p><a href="beta.html" style="color:#6ee7b7;">Help test Find UK Business before our 2027 launch</a></p>
@@ -798,5 +800,3 @@ document.getElementById("result-count").textContent = "Choose a category or sear
 </footer>
 </body>
 </html>
-
-

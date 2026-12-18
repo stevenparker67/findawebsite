@@ -56,6 +56,23 @@ for page in ('reviews.html', 'report.html'):
         "base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
     )
     headers.extend([f'/{page}', f'  Content-Security-Policy: {policy}'])
+# Restrict scripts on public pages while preserving map tiles and photos.
+for page in ('index.html', 'register.html', 'beta.html', 'privacy.html', 'terms.html'):
+    html = (out / page).read_text(encoding='utf-8')
+    inline = re.findall(r'<script>(.*?)</script>', html, re.S)
+    if len(inline) != (0 if page in ('privacy.html', 'terms.html') else 1):
+        raise ValueError(f'Review inline scripts in {page}')
+    sources = [f"'{script_digest(code.encode())}'" for code in inline]
+    if page in ('index.html', 'register.html'):
+        sources.append("'self'")
+    if page == 'index.html':
+        sources.extend(['https://unpkg.com/leaflet@1.9.4/dist/leaflet.js',
+                        'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2'])
+    scripts = ' '.join(sources) or "'none'"
+    policy = f"script-src {scripts}; object-src 'none'; base-uri 'none'; frame-ancestors 'none'"
+    for path in (['/', '/index.html'] if page == 'index.html' else ['/' + page]):
+        headers.extend([path, f'  Content-Security-Policy: {policy}'])
+
 (out / '_headers').write_text('\n'.join(headers) + '\n', encoding='utf-8')
 
 # The repository's sitemap is for GitHub Pages. Build a separate one for Netlify.
