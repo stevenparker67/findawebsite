@@ -3,6 +3,7 @@ import json
 import re
 import shutil
 import tempfile
+import xml.etree.ElementTree as ET
 from pathlib import Path
 
 # Always stage a fresh allowlist. A failed build must leave the last site intact.
@@ -25,6 +26,16 @@ def copy(name):
 
 for name in ["beta.html","privacy.html","terms.html","report.html","service-areas.js","listing-photo.js","index.html","register.html","reviews.html","uk-town-centres.json","data/london-amenities.json"]:
     copy(name)
+
+# The repository's sitemap is for GitHub Pages. Build a separate one for Netlify.
+# Keep review, admin and private reporting pages out of this list.
+sitemap = ET.Element('urlset', xmlns='http://www.sitemaps.org/schemas/sitemap/0.9')
+for page in ('index.html', 'register.html', 'beta.html', 'privacy.html', 'terms.html'):
+    if not (out / page).is_file():
+        raise ValueError(f'Missing sitemap page: {page}')
+    path = '' if page == 'index.html' else page
+    ET.SubElement(ET.SubElement(sitemap, 'url'), 'loc').text = 'https://findukbusiness.co.uk/' + path
+ET.ElementTree(sitemap).write(out / 'sitemap.xml', encoding='utf-8', xml_declaration=True)
 
 for kind in ('amenities', 'sports'):
     folder = Path('data') / ('uk-' + kind)
