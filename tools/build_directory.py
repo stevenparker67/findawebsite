@@ -2,10 +2,18 @@
 import json
 import re
 import shutil
+import tempfile
 from pathlib import Path
 
-out = Path('dist')
-out.mkdir(exist_ok=False)
+# Always stage a fresh allowlist. A failed build must leave the last site intact.
+target = Path('dist')
+if target.is_symlink() or (target.exists() and not target.is_dir()):
+    raise ValueError('Expected dist to be a real directory')
+if target.exists() and any(target.iterdir()) and not (target / 'index.html').is_file():
+    raise ValueError('Refusing to replace an unrecognised dist directory')
+stage = tempfile.TemporaryDirectory(prefix='.directory-build-', dir='.')
+out = Path(stage.name) / 'public'
+out.mkdir()
 
 def copy(name):
     src = Path(name)
@@ -38,3 +46,14 @@ for kind in ('amenities', 'sports'):
     print(kind, len(index['tiles']), 'tiles,', total, 'places')
 
 print('Public files:', sum(p.is_file() for p in out.rglob('*')))
+
+previous = Path(stage.name) / 'previous'
+if target.exists():
+    target.rename(previous)
+try:
+    out.rename(target)
+except OSError:
+    if previous.exists():
+        previous.rename(target)
+    raise
+stage.cleanup()
