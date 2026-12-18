@@ -18,6 +18,10 @@ jobs:
           from urllib.parse import urlsplit
           def safe(r):
               u = urlsplit(r.request.url)
+              if r.request.url=='https://findukbusiness.co.uk/':
+                  src=r.fetch()
+                  html=src.text().replace('<script src="service-areas.js?v=1">','<script src="service-areas.js?v=1" integrity="sha256-7nh+EI6fbK4S9VkyRuS1xMbT7sHo2FDuRTBtkXV8RRs=">')
+                  return r.fulfill(response=src,body=html,headers={'content-security-policy':"script-src 'sha256-vPUthmBAo5QiO/bNIwaB0TozPJ5pgOE89iXcgqroWEE=' 'sha256-7nh+EI6fbK4S9VkyRuS1xMbT7sHo2FDuRTBtkXV8RRs=' https://unpkg.com/leaflet@1.9.4/dist/leaflet.js https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2; object-src 'none'; base-uri 'none'; frame-ancestors 'none'",'content-type':'text/html; charset=utf-8'})
               if r.request.method=='GET' and u.scheme=='https' and u.hostname in ('findukbusiness.co.uk','cdn.jsdelivr.net','unpkg.com') and r.request.resource_type in ('document','script','stylesheet','font'):
                   return r.continue_()
               return r.abort()
@@ -41,8 +45,9 @@ jobs:
                       for x in frame.get_by_text('Powered by Netlify',exact=False).all():
                           print('badge',x.is_visible(),x.bounding_box(),x.evaluate('e=>[e.tagName,getComputedStyle(e).opacity,e.innerText.slice(0,48)]'))
                           print('scripts',p.evaluate("Array.from(document.scripts,s=>[s.src.slice(0,90),s.text.length])"),policy)
+                          assert not x.is_visible()
                           print('frame script',frame.evaluate("Array.from(document.scripts,s=>[s.src.slice(0,90),s.text.length])"))
                   assert p.evaluate("document.documentElement.scrollWidth<=innerWidth+1")
-                  print('Inspected',width)
+                  print('Staged policy validated on fetched HTML',width)
                   p.close()
           PY
