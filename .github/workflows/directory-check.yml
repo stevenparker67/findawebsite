@@ -1,0 +1,93 @@
+name: Check directory journeys
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['*.html', '*.js', '.github/workflows/directory-check.yml']
+permissions:
+  contents: read
+jobs:
+  journeys:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            /*.html
+            /*.js
+          sparse-checkout-cone-mode: false
+      - run: python3 -m pip install playwright==1.56.0 Pillow
+      - name: Exercise seven pages with isolated responses
+        run: |
+          python3 - <<'PY'
+          from playwright.sync_api import sync_playwright
+          import json, pathlib,io
+          from PIL import Image
+          fixture={"name":"QA sample","stats":{"as_of":"2026-12-18","total":1,"recent":1,"activity":{"phone":{"total":0,"recent":0,"previous":0,"year_total":0},"views":{"total":0,"recent":0,"previous":0,"year_total":0},"directions":{"total":0,"recent":0,"previous":0,"year_total":0}},"previous":0,"year_total":1}}
+          from urllib.parse import urlsplit
+          photo=io.BytesIO()
+          Image.new('RGB',(1400,950),'teal').save(photo,'PNG')
+          def handle(r):
+           u=urlsplit(r.request.url)
+           if u.hostname=='localhost':
+            f=pathlib.Path(u.path[1:])
+            if f.parent==pathlib.Path('.') and f.suffix in ['.html','.js'] and f.is_file():return r.fulfill(path=str(f))
+           if u.path.endswith('read_listing_report'):return r.fulfill(json=fixture)
+           if u.path.endswith('apply_listing'):
+            body=r.request.post_data_json
+            assert body['p_plan']=='founding' and body['p_data']['photo_jpeg'].startswith('/9j/')
+            assert 'Kent' in body['p_data']['location']
+            return r.fulfill(json='waiting')
+           if u.path.endswith('beta_feedback') and r.request.method=='POST':return r.fulfill(status=201,body='')
+           if '/auth/v1/token' in u.path:return r.fulfill(json={'access_token':'dummy'})
+           if u.path.endswith('trade_dashboard'):return r.fulfill(json={'applications':[],'limits':[]})
+           if u.path.endswith('founding_reminders'):return r.fulfill(json=[dict(name='Demo',id='1',stage=7,remaining=6,contact='qa@example.org',expires='2026-12-24T12:00:00Z',stats=fixture['stats'])])
+           if u.hostname and u.hostname.endswith('supabase.co'):return r.fulfill(json=[])
+           return r.abort()
+          with sync_playwright() as pl:
+           b=pl.chromium.launch(channel='chrome')
+           for w in [360,768,1366]:
+            p=b.new_page(viewport={'width':w,'height':830});p.set_default_timeout(5000)
+            p.route('**/*',handle)
+            errors=[]
+            p.on('pageerror',lambda e:errors.append(str(e)))
+            p.add_init_script("""window.supabase={createClient:()=>({from:()=>({select:()=>({eq:async()=>({data:[{id:'test',business_name:'Demo Baker',category:'Baker',location:'UK Online',business_type:'online',description:'Demo',website:'https://example.org'}]})})})})}""")
+            for page in ['index','privacy','terms','beta','report','register','reviews']:
+             p.goto('http://localhost/'+page+'.html')
+             diff=p.evaluate('document.documentElement.scrollWidth-innerWidth')
+             assert diff<=1,(w,page,'overflow',diff)
+             if page=='index':
+              p.fill('#keyword','Baker');p.click('button[onclick="searchBusinesses()"]')
+              p.get_by_text('Demo Baker',exact=True).first.wait_for()
+             if page=='beta':
+              p.fill('#town','Dartford');p.select_option('#topic','map');p.select_option('#outcome','suggestion');p.click('#feedback button')
+              assert 'describe' in p.inner_text('#result')
+              p.fill('#comments','Test');p.click('#feedback button');p.wait_for_selector('#feedback',state='hidden')
+             if page=='report':
+              p.fill('#code','a'*64);p.click('#access button');p.wait_for_selector('#report')
+              assert p.inner_text('#web')=='1'
+              p.click('#close');assert not p.text_content('#business')
+             if page=='register':
+              for k,v in dict(name='QA sample',website='https://example.org',email='qa@example.org',category='Baker',description='Test listing').items():p.fill('#business-'+k,v)
+              p.select_option('#business-type','mobile');p.fill('#business-location','Dartford');p.fill('#extra-areas','Kent, Essex, London')
+              for place,expected in [('Ashford, Kent',True),('Billericay',True),('Manchester',False)]:
+               p.fill('#town-test',place)
+               assert ('matches' in p.inner_text('#town-result'))==expected,(place,p.inner_text('#town-result'))
+              def upload():
+               p.set_input_files('#business-picture',dict(name='test.png',mimeType='image/png',buffer=photo.getvalue()))
+               p.wait_for_selector('#photo-preview')
+              upload();p.click('#remove-photo');assert p.is_hidden('#photo-preview');upload()
+              p.click('button[type=submit]');p.get_by_text('You’re on the free waiting list',exact=False).wait_for()
+             if page=='reviews':
+              p.fill('#email','qa@example.org');p.fill('#password','example');p.click('#login button')
+              p.wait_for_selector('#logout')
+              p.wait_for_function("document.querySelector('#notice-summary').textContent.includes('1 due')")
+              assert 'Demo' in p.locator('#notices textarea').first.input_value()
+              assert not p.locator('[href*="buy.stripe.com"]').count()
+              p.click('#logout');assert p.is_hidden('#logout')
+            assert not errors,errors
+            print(w,'completed')
+            p.close()
+          PY
