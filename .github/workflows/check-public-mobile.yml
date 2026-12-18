@@ -18,10 +18,6 @@ jobs:
           from urllib.parse import urlsplit
           def safe(r):
               u = urlsplit(r.request.url)
-              if r.request.url=='https://findukbusiness.co.uk/':
-                  src=r.fetch()
-                  html=src.text().replace('<script src="service-areas.js?v=1">','<script src="service-areas.js?v=1" integrity="sha256-7nh+EI6fbK4S9VkyRuS1xMbT7sHo2FDuRTBtkXV8RRs=">')
-                  return r.fulfill(response=src,body=html,headers={'content-security-policy':"script-src 'sha256-vPUthmBAo5QiO/bNIwaB0TozPJ5pgOE89iXcgqroWEE=' 'sha256-7nh+EI6fbK4S9VkyRuS1xMbT7sHo2FDuRTBtkXV8RRs=' https://unpkg.com/leaflet@1.9.4/dist/leaflet.js https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2; object-src 'none'; base-uri 'none'; frame-ancestors 'none'",'content-type':'text/html; charset=utf-8'})
               if r.request.method=='GET' and u.scheme=='https' and u.hostname in ('findukbusiness.co.uk','cdn.jsdelivr.net','unpkg.com') and r.request.resource_type in ('document','script','stylesheet','font'):
                   return r.continue_()
               return r.abort()
@@ -40,14 +36,15 @@ jobs:
                   p.wait_for_timeout(2200)
                   print('frames',len(p.frames),'script errors',errors)
                   assert not errors
-                  print(p.evaluate("Array.from(document.querySelectorAll('iframe')).map(f=>[f.src.slice(0,40),f.id,f.title,f.getBoundingClientRect().toJSON(),getComputedStyle(f).display,getComputedStyle(f).pointerEvents,getComputedStyle(f).opacity,getComputedStyle(f).visibility])"))
-                  for frame in p.frames:
-                      for x in frame.get_by_text('Powered by Netlify',exact=False).all():
-                          print('badge',x.is_visible(),x.bounding_box(),x.evaluate('e=>[e.tagName,getComputedStyle(e).opacity,e.innerText.slice(0,48)]'))
-                          print('scripts',p.evaluate("Array.from(document.scripts,s=>[s.src.slice(0,90),s.text.length])"),policy)
-                          assert not x.is_visible()
-                          print('frame script',frame.evaluate("Array.from(document.scripts,s=>[s.src.slice(0,90),s.text.length])"))
+                  assert len(p.frames)==1
+                  assert not p.get_by_text('Powered by Netlify',exact=False).count()
                   assert p.evaluate("document.documentElement.scrollWidth<=innerWidth+1")
-                  print('Staged policy validated on fetched HTML',width)
+                  print('Live home verified',width)
+                  for path in ('index.html','register.html','beta.html','privacy.html','terms.html','report.html','reviews.html'):
+                      res=p.goto('https://findukbusiness.co.uk/'+path,wait_until='load')
+                      assert res.ok and 'script-src' in res.headers.get('content-security-policy',''),path
+                      if path=='register.html':assert p.evaluate('!!window.serviceAreas')
+                      assert len(p.frames)==1 and not errors,(path,errors)
+                  print('Verified seven live pages',width)
                   p.close()
           PY
