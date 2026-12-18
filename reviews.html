@@ -245,7 +245,7 @@ function renderListings(rows){
     if(v!==version||!box.isConnected)return;
     if(remove){status.textContent='Report access revoked.';return}
     if(!/^[a-f0-9]{64}$/.test(access.code))throw Error();
-    output.value='Your Find UK Business listing activity\n\nOpen https://stevenparker67.github.io/findawebsite/report.html\n\nPaste this private code\n'+access.code+'\n\nValid until '+new Date(access.expires).toLocaleString('en-GB',{timeZone:'Europe/London'})+' UK time. Please keep your code private.';
+    output.value='Your Find UK Business listing activity\n\nOpen '+new URL('report.html',window.location.href).href+'\n\nPaste this private code\n'+access.code+'\n\nValid until '+new Date(access.expires).toLocaleString('en-GB',{timeZone:'Europe/London'})+' UK time. Please keep your code private.';
     output.hidden=false;output.focus();output.select();
     status.textContent='Copy now. The code cannot be retrieved after refreshing.';
    }catch{status.textContent='Change unconfirmed. Try again before sharing.'}
