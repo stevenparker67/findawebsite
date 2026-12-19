@@ -1,0 +1,24 @@
+name: Check favourites and nearby discovery
+on:
+  workflow_dispatch:
+  push:
+    branches: [finish-saved-nearby, main]
+    paths: ['index.html','service-areas.js','tests/customer-features.py','.github/workflows/customer-features.yml']
+permissions:
+  contents: read
+jobs:
+  customer-features:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            /index.html
+            /service-areas.js
+            /tests/customer-features.py
+          sparse-checkout-cone-mode: false
+      - run: python3 -m pip install playwright==1.56.0
+      - name: Exercise newly implemented features against synthetic listings
+        run: python3 tests/customer-features.py

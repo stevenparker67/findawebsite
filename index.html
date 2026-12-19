@@ -73,6 +73,10 @@ footer {
   font-size: 13px;
 }
 .category-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.category-grid button{background:white;color:#183047;border:1px solid #ccd5df;margin:0;padding:12px 4px;min-height:78px;font-size:14px}.category-grid button[aria-pressed="true"]{border:2px solid #087d65;background:#e6f6ef}.category-grid span{display:block;font-size:24px;margin-bottom:5px}
+.save-business{display:block;background:white;color:#183047;border:1px solid #ccd5df;min-height:44px;margin-top:14px;font-weight:600;text-align:center}
+.save-business[aria-pressed="true"],#show-favourites[aria-pressed="true"]{background:#e6f6ef;color:#07503c;border:1px solid #087d65}
+#show-favourites,#clear-favourites,#remove-unavailable{background:white;color:#183047;border:1px solid #ccd5df}
+#favourites-tools[hidden],#clear-favourites[hidden],#remove-unavailable[hidden]{display:none}
 .route-links{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}
 .route-links small{width:100%;font-size:13px;color:#183047}
 .route-links a,.business .route-links a,.leaflet-popup-content .route-links a{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;min-height:44px;background:#e3f5ed;color:#07503c;border:1px solid #84bba8;border-radius:9px;padding:7px 10px;font-size:14px;font-weight:600;margin:0;width:auto;text-decoration:underline}
@@ -97,7 +101,7 @@ footer {
     <input id="location" aria-label="Town or location (optional)" placeholder="Location (optional)">
     <button type="button" id="use-location" style="background:white;color:#183047;border:1px solid #ccd5df;">Show distance from my location</button>
     <p id="distance-status" role="status"></p>
-<label for="nearby-radius" style="display:block;text-align:left;">Distance to public premises</label><select id="nearby-radius" disabled style="width:100%;padding:12px;"><option value="">Any distance</option><option value="5">Within 5 miles</option><option value="10">Within 10 miles</option><option value="25">Within 25 miles</option><option value="50">Within 50 miles</option></select><p style="font-size:13px;">Distance limits apply to public premises only. Mobile services match listed towns and supported regions. Try a town and county for shared names, e.g. Ashford, Kent. Coverage is incomplete; online businesses remain nationwide.</p>
+<label for="nearby-radius" style="display:block;text-align:left;">Distance to public premises</label><select id="nearby-radius" disabled style="width:100%;padding:12px;"><option value="">Any distance</option><option value="0.5">Within half a mile</option><option value="1">Within 1 mile</option><option value="5">Within 5 miles</option><option value="10">Within 10 miles</option><option value="25">Within 25 miles</option><option value="50">Within 50 miles</option></select><p style="font-size:13px;">Distances are approximate straight-line distances, not journey lengths. With your location, public premises appear nearest first. Mobile services match listed towns and supported regions. Try a town and county for shared names, e.g. Ashford, Kent. Coverage is incomplete; online businesses remain nationwide.</p>
     <label style="display:block;text-align:left;"><input id="only-24" type="checkbox" style="width:auto;"> 24-hour services only</label>
     <button id="search-directory">Search businesses</button>
     <button type="button" style="background:white;color:#183047;border:1px solid #ccd5df;" id="reset-directory">Clear search</button>
@@ -107,6 +111,12 @@ footer {
 <section style="max-width:600px;margin:auto;padding:0 20px 20px;" aria-labelledby="category-heading"><h2 id="category-heading">Browse categories</h2><div class="category-grid"><button type="button" data-category="shopping|shop|gifts|retail" aria-pressed="false"><span aria-hidden="true">🛍️</span>Shopping</button><button type="button" data-category="plumb|electric|builder|roof|trade|decorat" aria-pressed="false"><span aria-hidden="true">🔧</span>Tradespeople</button><button type="button" data-category="motor|mechanic|tyre|breakdown|vehicle|battery" aria-pressed="false"><span aria-hidden="true">🚗</span>Motoring</button><button type="button" data-category="food|drink|bakery|catering|caterer|restaurant|cafe|fruit|vegetable" aria-pressed="false"><span aria-hidden="true">🍴</span>Food &amp; Drink</button><button type="button" data-category="hair|beauty|barber|salon" aria-pressed="false"><span aria-hidden="true">✂️</span>Hair &amp; Beauty</button><button type="button" data-category="home|garden|furniture|kitchen|decor" aria-pressed="false"><span aria-hidden="true">🏡</span>Home &amp; Garden</button><button type="button" data-category="health|fitness|dentist|physio" aria-pressed="false"><span aria-hidden="true">➕</span>Health</button><button type="button" data-category="professional|account|legal|consult|solicitor|finance|budgeting" aria-pressed="false"><span aria-hidden="true">💼</span>Professional &amp; Finance</button><button type="button" data-category="sports" aria-pressed="false" aria-controls="sports-options"><span aria-hidden="true">🏋️</span>Gyms &amp; Sports</button><button type="button" data-category="online-only" aria-pressed="false"><span aria-hidden="true">🌐</span>UK Online</button><button type="button" data-category="" aria-pressed="true"><span aria-hidden="true">▦</span>All categories</button></div><div id="sports-options" hidden style="margin:16px 0;padding:16px;background:#e6f6ef;border-radius:12px"><label for="sport-choice"><strong>Choose your sport</strong></label><select id="sport-choice" style="display:block;width:100%;padding:12px;margin:8px 0;font-size:16px"><option value="sport-all">All sports</option><option value="sport-gym">Gyms &amp; fitness</option><option value="sport-swim">Swimming</option><option value="sport-football">Football</option><option value="sport-golf">Golf</option><option value="sport-bowls">Bowls</option><option value="sport-tennis">Tennis</option><option value="sport-cricket">Cricket</option><option value="sport-rugby">Rugby</option><option value="sport-combat">Boxing &amp; martial arts</option><option value="sport-yoga">Yoga &amp; Pilates</option><option value="sport-other">Other sports</option></select><p id="sport-instructions">Matching businesses appear below. For nearby facilities, enter a town above or zoom in on the map.</p><button type="button" id="sport-map" hidden style="display:none">Show sports venues on the map</button></div><div id="shopping-options" hidden style="margin-top:16px;"><h3>Shopping categories</h3><div class="category-grid"><button type="button" data-shopping="home & gifts|gifts|home accessories" aria-pressed="false">Home &amp; Gifts</button><button type="button" data-shopping="clothing|fashion|shoes" aria-pressed="false">Fashion</button><button type="button" data-shopping="electronics|computers" aria-pressed="false">Electronics</button><button type="button" data-shopping="" aria-pressed="true">All shopping</button></div></div><div id="motoring-options" hidden style="margin-top:16px;"><h3>Motoring &amp; Breakdown Services</h3><div class="category-grid"><button type="button" data-motoring="mobile mechanic|mobile vehicle repair|mobile car repair" aria-pressed="false">Mobile mechanics</button><button type="button" data-motoring="mobile tyre|mobile tire" aria-pressed="false">Mobile tyre fitting</button><button type="button" data-motoring="breakdown|recovery" aria-pressed="false">Breakdown recovery</button><button type="button" data-motoring="battery" aria-pressed="false">Battery replacement</button><button type="button" data-motoring="vehicle transport" aria-pressed="false">Vehicle transportation</button><button type="button" data-motoring="" aria-pressed="true">All motoring</button></div></div></section>
 <section class="results">
   <h2>Explore businesses</h2>
+  <button type="button" id="show-favourites" aria-pressed="false">♡ Favourites (0)</button>
+  <p id="favourites-status" role="status" style="font-size:13px;color:#526477;"></p>
+  <div id="favourites-tools" hidden>
+    <button type="button" id="clear-favourites" hidden>Clear all favourites on this device</button>
+    <button type="button" id="remove-unavailable" hidden>Remove unavailable favourites</button>
+  </div>
   <p id="result-count" role="status" style="color:#526477;"></p>
   <div id="results"></div>
 </section>
@@ -115,7 +125,7 @@ footer {
 <details open style="margin-bottom:12px;"><summary style="cursor:pointer;background:#102b46;color:white;padding:14px;border-radius:10px;font-weight:bold;">Essential places — show or hide options</summary><p>Zoom in on a town or centre the map on your location. Choose a type of place, then search this map area. Tap a blue marker for details. Mapped facilities are separate from advertised listings. Check opening times and access with the venue.</p>
 <p>Coverage is incomplete. Check access, charges and opening hours. Some car parks and toilets are private.</p>
 <details><summary style="cursor:pointer;padding:10px 0;">Map data and downloads</summary><p>Geofabrik UK / BBBike London / &copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a>, <a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener noreferrer">ODbL</a>. <a href="data/london-amenities.json">Download London source dataset</a>. <a href="data/uk-amenities/manifest.json">UK essential places index</a> · <a hidden href="data/uk-sports/manifest.json">UK sports dataset index</a>.</p></details>
-<label for="amenity-type"><strong>Choose a place or sport</strong></label><select id="amenity-type" style="width:100%;padding:12px;"><option value="">Select a type or hide places</option><optgroup label="Essential places"><option value="police">Police stations</option><option value="hospital">Hospitals</option><option value="doctors">GP surgeries</option><option value="pharmacy">Pharmacies</option><option value="station">Railway stations</option><option value="toilets">Mapped toilets</option><option value="parking">Mapped car parks</option><option value="library">Libraries</option><option value="atm">Cash machines</option></optgroup><optgroup label="Gyms &amp; Sports" hidden disabled><option value="sport-all">All sports</option><option value="sport-gym">Gyms &amp; fitness</option><option value="sport-swim">Swimming</option><option value="sport-football">Football</option><option value="sport-golf">Golf</option><option value="sport-bowls">Bowls</option><option value="sport-tennis">Tennis</option><option value="sport-cricket">Cricket</option><option value="sport-rugby">Rugby</option><option value="sport-combat">Boxing &amp; martial arts</option><option value="sport-yoga">Yoga &amp; Pilates</option><option value="sport-other">Other sports</option></optgroup></select><button type="button" id="amenity-near-me">Centre map on my location</button><button type="button" id="load-amenities">Search this map area</button><p id="amenity-status" role="status">Zoom into a town to search.</p></details>
+<label for="amenity-type"><strong>Choose a place or sport</strong></label><select id="amenity-type" style="width:100%;padding:12px;"><option value="">Select a type or hide places</option><optgroup label="Essential places"><option value="police">Police stations</option><option value="hospital">Hospitals</option><option value="doctors">GP surgeries</option><option value="pharmacy">Pharmacies</option><option value="station">Railway stations</option><option value="toilets">Mapped toilets</option><option value="parking">Mapped car parks</option><option value="library">Libraries</option><option value="atm">Cash machines</option></optgroup><optgroup label="Gyms &amp; Sports" hidden disabled><option value="sport-all">All sports</option><option value="sport-gym">Gyms &amp; fitness</option><option value="sport-swim">Swimming</option><option value="sport-football">Football</option><option value="sport-golf">Golf</option><option value="sport-bowls">Bowls</option><option value="sport-tennis">Tennis</option><option value="sport-cricket">Cricket</option><option value="sport-rugby">Rugby</option><option value="sport-combat">Boxing &amp; martial arts</option><option value="sport-yoga">Yoga &amp; Pilates</option><option value="sport-other">Other sports</option></optgroup></select><button type="button" id="amenity-near-me">Centre map on my location</button><label for="map-town"><strong>Or centre on a town</strong></label><input id="map-town" maxlength="100" placeholder="e.g. Dartford" autocomplete="off"><button type="button" id="centre-map-town">Centre map on this town</button><button type="button" id="load-amenities">Search this map area</button><p id="amenity-status" role="status">Zoom into a town to search.</p></details>
 <div id="business-map" style="height:360px;border-radius:12px;background:#e2e8f0;" aria-label="Business map showing public premises and approximate mobile service towns"></div>
 <p id="map-status" role="status">Our map is growing! New businesses are added as our network grows across the UK. Check back regularly to discover more shops and services in your area.</p>
 <p><strong style="color:#185ac6">Blue shop</strong> · Public premises<br><strong style="color:#06764e">Green van</strong> · Approximate main town for mobile services<br>Online businesses appear in search only. Tap a marker for details.</p>
@@ -250,6 +260,27 @@ const amenityType = document.getElementById("amenity-type");
 const amenityStatus = document.getElementById("amenity-status");
 const amenityButton = document.getElementById("load-amenities");
 let lastAmenityRequest = 0;
+const mapTownInput=document.getElementById('map-town');
+async function centreMapTown(){
+  if(!map){amenityStatus.textContent='Map unavailable.';return}
+  const town=mapTownInput.value.trim();
+  if(!town){amenityStatus.textContent='Enter a town name first.';mapTownInput.focus();return}
+  const version=++amenityVersion;
+  amenityStatus.textContent='Finding town…';
+  const towns=await loadTownIndex();
+  if(version!==amenityVersion)return;
+  const key=window.serviceAreas?.clean(town);
+  const point=key&&towns&&Object.hasOwn(towns,key)&&towns[key];
+  if(!Array.isArray(point)||point.length!==2||!point.every(Number.isFinite)){
+    amenityStatus.textContent='Town not found uniquely in our map index. Enter a different town, use your location, or move the map manually.';return;
+  }
+  amenityLayer?.clearLayers();
+  map.setView(point,14);
+  amenityStatus.textContent='Centred on the approximate town centre for '+town+'. Choose a place or sport and search this map area.';
+}
+document.getElementById('centre-map-town').addEventListener('click',centreMapTown);
+mapTownInput.addEventListener('keydown',event=>{if(event.key==='Enter'&&!event.isComposing){event.preventDefault();centreMapTown()}});
+
 document.getElementById("amenity-near-me").addEventListener("click", () => {
   if (!map || !navigator.geolocation) { amenityStatus.textContent = "Location unavailable. You can zoom into a town manually."; return; }
   const version = ++amenityVersion;
@@ -400,7 +431,7 @@ document.getElementById("use-location").addEventListener("click", () => {
     document.getElementById("nearby-radius").disabled = false;
     status.textContent = "Showing approximate straight-line distances to public premises.";
     searchBusinesses();
-  }, () => { status.textContent = "Location unavailable. You can still search by town."; }, {timeout:10000,maximumAge:60000});
+  }, () => { visitorPosition=null;const radius=document.getElementById("nearby-radius");radius.value="";radius.disabled=true;status.textContent = "Location unavailable. You can still search by town.";searchBusinesses(); }, {timeout:10000,maximumAge:60000});
 });
 document.getElementById("nearby-radius").addEventListener("change", searchBusinesses);
 document.getElementById("only-24").addEventListener("change", searchBusinesses);
@@ -507,6 +538,57 @@ const photoObserver = 'IntersectionObserver' in window ? new IntersectionObserve
   }
 }, {rootMargin:'200px'}) : null;
 let searchVersion = 0;
+// Store only the IDs of explicitly saved public listings on this device.
+const favouriteKey='findukbusiness:favourites:v1',favouriteLimit=100;
+const validListingId=value=>typeof value==='string'&&/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(value);
+const favouritesStatus=document.getElementById('favourites-status');
+const favouritesButton=document.getElementById('show-favourites');
+const clearFavourites=document.getElementById('clear-favourites');
+const removeUnavailable=document.getElementById('remove-unavailable');
+let favourites=[],savedOnly=false,unavailableIds=[],favouriteStorageOK=true;
+try{
+  const stored=JSON.parse(localStorage.getItem(favouriteKey)||'[]');
+  if(Array.isArray(stored))favourites=[...new Set(stored.filter(validListingId).map(id=>id.toLowerCase()))].slice(0,favouriteLimit);
+}catch{favouriteStorageOK=false}
+function persistFavourites(){
+  try{
+    if(favourites.length)localStorage.setItem(favouriteKey,JSON.stringify(favourites));
+    else localStorage.removeItem(favouriteKey);
+    favouriteStorageOK=true;
+  }catch{favouriteStorageOK=false}
+}
+function refreshFavouriteControls(message=''){
+  favouritesButton.textContent=(savedOnly?'← Show all businesses':'♡ Favourites')+' ('+favourites.length+')';
+  favouritesButton.setAttribute('aria-pressed',String(savedOnly));
+  document.getElementById('favourites-tools').hidden=!savedOnly;
+  clearFavourites.hidden=!savedOnly||!favourites.length;
+  removeUnavailable.hidden=!savedOnly||!unavailableIds.length;
+  favouritesStatus.textContent=message||(!favouriteStorageOK?'Favourites are available during this visit only. Browser storage may be disabled.':'Favourites are saved on this device, not in an account.');
+}
+function setSaveButton(button,id){
+  const saved=favourites.includes(id);
+  button.setAttribute('aria-pressed',String(saved));
+  button.textContent=saved?'♥ Remove favourite':'♡ Save favourite';
+}
+function toggleFavourite(id,button){
+  if(favourites.includes(id))favourites=favourites.filter(value=>value!==id);
+  else if(favourites.length<favouriteLimit)favourites.push(id);
+  else {refreshFavouriteControls('You can save up to 100 businesses. Remove a favourite to save another.');return}
+  persistFavourites();
+  setSaveButton(button,id);
+  refreshFavouriteControls();
+  if(savedOnly)searchBusinesses(true);
+}
+favouritesButton.addEventListener('click',()=>searchBusinesses(!savedOnly));
+clearFavourites.addEventListener('click',()=>{
+  if(!window.confirm('Clear all saved favourites on this device?'))return;
+  favourites=[];persistFavourites();searchBusinesses(true);
+});
+removeUnavailable.addEventListener('click',()=>{
+  favourites=favourites.filter(id=>!unavailableIds.includes(id));persistFavourites();searchBusinesses(true);
+});
+refreshFavouriteControls();
+
 // Rotate ties within this page. No account, cookie or advertising plan involved.
 const rotations=new Map(),recentClicks=new Map();
 function rotateMatches(rows,keyword,location,normalize,query){
@@ -590,11 +672,15 @@ function resetViews(){
  for(const timer of visibleCards.values())clearTimeout(timer);
  visibleCards.clear();
 }
-async function searchBusinesses() {
+async function searchBusinesses(favouriteMode=false) {
+  savedOnly=favouriteMode===true;
+  unavailableIds=[];
+  refreshFavouriteControls();
   resetViews();
   photoObserver?.disconnect();
   const currentSearch = ++searchVersion;
-  document.getElementById("result-count").textContent = "Searching businesses…";
+  document.getElementById("result-count").textContent = savedOnly?"Loading favourites…":"Searching businesses…";
+  document.getElementById("results").replaceChildren();
   document.getElementById("results").setAttribute("aria-busy", "true");
 
   const radius = Number(document.getElementById("nearby-radius").value);
@@ -604,10 +690,16 @@ async function searchBusinesses() {
   const location = document.getElementById("location").value.toLowerCase().trim();
 const covers = window.serviceAreas?.matcher(location) ||
     (value => value.toLowerCase().split(/[,;\n]+/).some(area => area.trim() === location));
-const { data, error } = await db
-  .from("businesses")
-  .select("id, business_name, website, category, location, description, image_url, founding_business, business_type, map_latitude, map_longitude, public_phone, service_24_hours")
-  .eq("approved", true);
+  const savedIds=[...favourites];
+  let data=[],error=null;
+  if(!savedOnly||savedIds.length){
+    try{
+      let query=db.from("businesses")
+        .select("id, business_name, website, category, location, description, image_url, founding_business, business_type, map_latitude, map_longitude, public_phone, service_24_hours");
+      if(savedOnly)query=query.in("id",savedIds);
+      ({data,error}=await query.eq("approved",true));
+    }catch(e){error=e}
+  }
   if (currentSearch !== searchVersion) return;
   document.getElementById("results").setAttribute("aria-busy", "false");
   if (error) {
@@ -623,7 +715,7 @@ const { data, error } = await db
   name: b.business_name,
   image: b.image_url,
   location: b.location || ""
-})).filter(b =>
+})).filter(b => savedOnly ? favourites.includes(String(b.id).toLowerCase()) :
     (!radius || !visitorPosition || b.business_type !== "physical" || (Number.isFinite(b.map_latitude) && Number.isFinite(b.map_longitude) && distanceMiles(b.map_latitude,b.map_longitude) <= radius)) &&
     (!only24 || b.service_24_hours === true) &&
     normalizeSearch(b.name + " " + b.description + " " + b.category).includes(keyword) &&
@@ -633,23 +725,35 @@ const { data, error } = await db
     (!location || isOnlineBusiness(b) || (b.business_type === "mobile" ? covers(b.location) : b.location.toLowerCase().includes(location)))
   );
 
-  rotateMatches(matches,keyword,location,normalizeSearch,JSON.stringify([keyword,location,radius,only24,selectedCategory,selectedShopping,selectedMotoring,sportSelect.value]));
+  if(savedOnly){
+    const available=new Set(matches.map(b=>String(b.id).toLowerCase()));
+    unavailableIds=favourites.filter(id=>savedIds.includes(id)&&!available.has(id));
+    matches.sort((a,b)=>favourites.indexOf(String(a.id).toLowerCase())-favourites.indexOf(String(b.id).toLowerCase()));
+    refreshFavouriteControls(unavailableIds.length?unavailableIds.length+' saved '+(unavailableIds.length===1?'listing is':'listings are')+' no longer available. They are not shown.':'');
+  }else{
+    rotateMatches(matches,keyword,location,normalizeSearch,JSON.stringify([keyword,location,radius,only24,selectedCategory,selectedShopping,selectedMotoring,sportSelect.value]));
+    if(visitorPosition){
+      const distanceOf=b=>b.business_type==="physical"&&Number.isFinite(b.map_latitude)&&Number.isFinite(b.map_longitude)?distanceMiles(b.map_latitude,b.map_longitude):Infinity;
+      matches.sort((a,b)=>{const x=distanceOf(a),y=distanceOf(b);return x===y?0:x-y});
+    }
+  }
   updateMap(matches);
   const results = document.getElementById("results");
 results.replaceChildren();
-  document.getElementById("result-count").textContent = matches.length + (matches.length === 1 ? " matching business" : " matching businesses") + (error ? " (some listings could not be loaded)" : "");
+  document.getElementById("result-count").textContent = matches.length + (savedOnly?(matches.length===1?" available favourite":" available favourites"):(matches.length===1?" matching business":" matching businesses"));
 
 if (!matches.length) {
   const empty = document.createElement("div");
   empty.className = "business";
   const heading = document.createElement("h3");
-  heading.textContent = "No matching businesses yet";
+  heading.textContent = savedOnly?"No available favourites":"No matching businesses yet";
   const hint = document.createElement("p");
-  hint.textContent = selectedCategory==='sports' && !sportMapButton.hidden ? 'Try “Show sports venues on the map” above to find mapped facilities, even where no businesses have joined yet.' : "Try a different keyword or town. Our network is growing, so check back as more UK businesses join.";
+  hint.textContent = savedOnly?"Save businesses from your search results to find them here. Expired or unavailable listings are not displayed.":selectedCategory==='sports' && !sportMapButton.hidden ? 'Try “Show sports venues on the map” above to find mapped facilities, even where no businesses have joined yet.' : "Try a different keyword or town. Our network is growing, so check back as more UK businesses join.";
   const invite = document.createElement("a");
   invite.href = "register.html";
   invite.textContent = "Own a business? Register your interest";
-  empty.append(heading, hint, invite);
+  empty.append(heading,hint);
+  if(!savedOnly)empty.appendChild(invite);
   results.appendChild(empty);
 }
 
@@ -755,6 +859,14 @@ if (b.founding_business === true) {
     call.textContent = "Call business";
     call.style.cssText = "display:block;margin-top:12px;";
     card.appendChild(call);
+  }
+  if(validListingId(b.id)){
+    const button=document.createElement('button'),id=b.id.toLowerCase();
+    button.type='button';button.className='save-business';
+    button.setAttribute('aria-label','Favourite: '+b.name);
+    setSaveButton(button,id);
+    button.addEventListener('click',()=>toggleFavourite(id,button));
+    card.appendChild(button);
   }
   results.appendChild(card);
   if(b.id&&!viewedListings.has(b.id)){card.dataset.listing=b.id;viewObserver?.observe(card)}
