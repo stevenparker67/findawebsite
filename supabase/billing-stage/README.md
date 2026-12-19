@@ -62,3 +62,5 @@ Run all JavaScript tests with `node --test supabase/billing-stage/*.test.mjs`.
 The sandbox ledger is deployed; the new webhook handler is not deployed.
 Full Stripe-to-handler-to-RPC delivery, concurrent delivery stress testing,
 production checkout authorization and production cutover remain pending.
+
+Genuine sandbox evidence was also retrieved through the authenticated Stripe API and processed by the staged validator: a matched checkout/initial invoice activated only its isolated, explicitly authorised fixture; a separate subscription's actual recurring invoice did not extend its access. The duplicate original invoice was rejected as a replay. The database transaction was rolled back and the three fixture/input/receipt counts returned zero. This was an API-record-to-database proof, not a live HTTP webhook delivery or a next-month renewal on the same subscription.
