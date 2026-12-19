@@ -8,6 +8,8 @@ const token='A'.repeat(43);
 const offer={offer_id:'ba000000-0000-4000-8000-000000000010',business_id:'ba000000-0000-4000-8000-000000000001',approved:true,
   plan:'monthly',price_id:config.monthlyPrice,promo:false,created_at:'2026-12-19T12:55:00Z',offer_expires_at:'2026-12-19T13:25:00Z',session_expires_at:'2026-12-19T14:55:00Z'};
 const sessionFor=p=>({id:'cs_test_sample',livemode:false,mode:'subscription',status:'open',payment_status:'unpaid',
+  currency:'gbp',amount_subtotal:p.line_items[0].price===config.annualPrice?1499:199,
+  amount_total:p.line_items[0].price===config.annualPrice?1499:p.discounts?99:199,automatic_tax:{enabled:false},
   client_reference_id:p.client_reference_id,metadata:p.metadata,expires_at:p.expires_at,url:'https://checkout.stripe.com/c/pay/cs_test_sample#example'});
 function setup(overrides={}){
   const calls=[];
@@ -24,6 +26,8 @@ test('checkout creation is server-owned and URL follows successful database bind
   assert.deepEqual(t.calls[1].params.line_items,[{price:config.monthlyPrice,quantity:1}]);
   assert.equal(t.calls[1].params.metadata.billing_source,SOURCE);
   assert.equal(t.calls[1].params.allow_promotion_codes,undefined);
+  assert.deepEqual(t.calls[1].params.automatic_tax,{enabled:false});
+  assert.deepEqual(t.calls[1].params.adaptive_pricing,{enabled:false});
   assert.deepEqual(t.calls[2].binding,{offer_id:offer.offer_id,session_id:'cs_test_sample'});
 });
 test('opaque token format is checked before database or Stripe calls',async()=>{
@@ -53,7 +57,7 @@ test('database outage or unconfirmed binding never releases payment URL',async()
   }
 });
 test('unexpected live/mismatched/foreign-host Stripe session cannot be released',async()=>{
-  for(const change of [{livemode:true},{client_reference_id:'different'},{url:'https://example.invalid/cs_test_sample'},{status:'complete'}]){
+  for(const change of [{livemode:true},{client_reference_id:'different'},{url:'https://example.invalid/cs_test_sample'},{status:'complete'},{currency:'usd'},{amount_total:99},{automatic_tax:{enabled:true}}]){
     const t=setup({createSession:async p=>({...sessionFor(p),...change})});await assert.rejects(()=>t.issue(token));assert.equal(t.calls.length,1);
   }
 });
@@ -69,3 +73,4 @@ test('new server-issued Checkout event normalizes; unmarked unlinked sessions re
   assert.equal(validate(event).price_id,config.monthlyPrice);
   event.data.object.metadata.billing_source='unknown';assert.equal(validate(event),null);
 });
+

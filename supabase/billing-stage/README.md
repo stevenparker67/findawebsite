@@ -77,9 +77,42 @@ The previous normalizer now accepts server-created sessions with the expected
 metadata marker, **subject to the existing independent ledger authorization**.
 The old payment-link format remains supported for historical sandbox records.
 The issuer and RPC/Stripe adapters are staged, not deployed; their HTTP
-behavior uses mock responses. Actual new sandbox Checkout Session creation is
-blocked until Stripe's test Tax Settings have a confirmed head-office address;
-no tax registration or account setting has been changed. Stripe Tax has no
+behavior uses mock responses. The former automatic-tax checkout blocker was resolved in the sandbox-only
+issuer by disabling automatic tax and adaptive pricing on the test session.
+No Stripe account Tax Settings or tax registrations were changed. Stripe Tax has no
 registrations in the sandbox. Production use also needs secure admin-side
 offer minting, actual webhooks and a launch review; unused introductory
 reservations are not automatically released in this implementation.
+
+
+## Genuine authorized sandbox checkout — verified 19 December 2026
+
+- The staged issuer generated a monthly WELCOME99 test checkout from a real
+  approved, isolated database offer, using the connected Stripe sandbox API.
+  The database bound the exact session before its checkout URL was released.
+- Stripe-hosted checkout accepted the official test card; Stripe API confirmed
+  session complete, paid, subscription mode, GBP subtotal 199p and total 99p,
+  and an actual paid initial invoice plus one successful matching PaymentIntent.
+- Actual Stripe checkout.session.completed and invoice.paid events retrieved
+  directly from the sandbox passed the existing normalizer and matched on
+  subscription, invoice, price and amount. The service-only sandbox ledger
+  accepted the invoice first, kept the fixture hidden, then made it visible
+  after the matching authorized checkout event. Replays of both were duplicates.
+- The existing isolated webhook probe received customer.subscription.created
+  (active) and invoice.paid for the same subscription. Paid period: 19 December
+  2026 19:07:46 UTC to 19 January 2027 19:07:46 UTC. The fixture remains available
+  for lifecycle testing (synthetic listing UUID d98b6519-4386-4ee0-9f44-b4fe1db4b4a3;
+  test subscription suffix UssArLwz).
+- Full JavaScript regression suite: 77 passed, 0 failed. No production rows,
+  live payments, Netlify deployment or production branch changes. An obsolete
+  sandbox webhook targeting the production payment table was disabled; the
+  isolated sandbox probe remains enabled. No account tax settings changed.
+
+Scope: genuine sandbox checkout and first invoice gate verified. Issuer and
+full handler remain staged (not deployed); connected APIs bridged the issuer
+and the actual retrieved events into the isolated ledger. HTTP adapter
+serialization/idempotency is unit-tested, not verified through a deployed issuer.
+Actual full signature-verified handler delivery and automated subscription
+renewal/failure/cancellation/expiry reconciliation remain launch gates. Keep
+production payments untouched until those pass. Review tax handling before
+production, including if VAT status changes.

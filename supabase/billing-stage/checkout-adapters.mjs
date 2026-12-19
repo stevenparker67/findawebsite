@@ -26,12 +26,14 @@ export function buildStripeSandboxSessionCreator({secretKey,apiVersion,fetchImpl
      typeof apiVersion!=='string'||! /^\d{4}-\d{2}-\d{2}\.[a-z]+$/.test(apiVersion))throw Error('Test Stripe credential and API version required');
   return async (p,{idempotencyKey})=>{
     if(p.mode!=='subscription'||p.line_items?.length!==1||p.line_items[0].quantity!==1||
-       p.automatic_tax?.enabled!==true||!/^fukb-test-offer-[a-f0-9-]{36}$/i.test(idempotencyKey))
+       p.automatic_tax?.enabled!==false||p.adaptive_pricing?.enabled!==false||
+       !/^fukb_sandbox_checkout_[a-z]{8}$/.test(p.integration_identifier)||!/^fukb-test-offer-[a-f0-9-]{36}$/i.test(idempotencyKey))
       throw Error('Unexpected sandbox checkout parameters');
     const form=new URLSearchParams({
       mode:'subscription',client_reference_id:p.client_reference_id,
       'line_items[0][price]':p.line_items[0].price,'line_items[0][quantity]':'1',
-      'automatic_tax[enabled]':'true',success_url:p.success_url,cancel_url:p.cancel_url,
+      'automatic_tax[enabled]':'false','adaptive_pricing[enabled]':'false',integration_identifier:p.integration_identifier,
+      success_url:p.success_url,cancel_url:p.cancel_url,
       expires_at:String(p.expires_at),
       'metadata[billing_source]':p.metadata.billing_source,
       'metadata[billing_price_id]':p.metadata.billing_price_id,
@@ -47,3 +49,4 @@ export function buildStripeSandboxSessionCreator({secretKey,apiVersion,fetchImpl
     return response.json();
   };
 }
+

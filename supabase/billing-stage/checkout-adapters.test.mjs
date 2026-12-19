@@ -28,12 +28,14 @@ test('server-generated parameters serialize to exact sandbox session request',as
       assert.equal(opts.headers['idempotency-key'],'fukb-test-offer-ba000000-0000-4000-8000-000000000010');
       assert.equal(opts.body.get('line_items[0][price]'),'price_month');
       assert.equal(opts.body.get('discounts[0][promotion_code]'),'promo_welcome');
-      assert.equal(opts.body.get('automatic_tax[enabled]'),'true');assert.equal(opts.body.has('allow_promotion_codes'),false);
+      assert.equal(opts.body.get('automatic_tax[enabled]'),'false');assert.equal(opts.body.get('adaptive_pricing[enabled]'),'false');
+      assert.equal(opts.body.get('integration_identifier'),'fukb_sandbox_checkout_jnqmtrwp');assert.equal(opts.body.has('allow_promotion_codes'),false);
       return Response.json({id:'cs_test_fixture',livemode:false});
     }});
   const session=await create({mode:'subscription',client_reference_id:'fixture',line_items:[{price:'price_month',quantity:1}],
-    automatic_tax:{enabled:true},success_url:'https://example.invalid/s',cancel_url:'https://example.invalid/c',
+    automatic_tax:{enabled:false},adaptive_pricing:{enabled:false},integration_identifier:'fukb_sandbox_checkout_jnqmtrwp',success_url:'https://example.invalid/s',cancel_url:'https://example.invalid/c',
     expires_at:1800000000,metadata:{billing_source:'source',billing_price_id:'price_month',billing_offer_id:'offer'},
     discounts:[{promotion_code:'promo_welcome'}]},{idempotencyKey:'fukb-test-offer-ba000000-0000-4000-8000-000000000010'});
   assert.equal(session.id,'cs_test_fixture');
 });
+

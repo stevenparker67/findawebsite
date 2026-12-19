@@ -2,6 +2,7 @@ import {createHash} from 'node:crypto';
 const uuid=v=>typeof v==='string'&&/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(v);
 const stripeId=(v,p)=>typeof v==='string'&&v.startsWith(p)&&/^[A-Za-z0-9_]+$/.test(v)&&v.length>p.length;
 const SOURCE='fukb_authorized_checkout_v1';
+const INTEGRATION_IDENTIFIER='fukb_sandbox_checkout_jnqmtrwp';
 export {SOURCE};
 
 // Server-only sandbox checkout issuer. The client supplies ONLY a random
@@ -34,7 +35,10 @@ export function buildSandboxCheckoutIssuer({config,resolveOffer,createSession,bi
     const price=offer.plan==='monthly'?config.monthlyPrice:config.annualPrice;
     if(offer.price_id!==price)return {status:'invalid'};
     const params={mode:'subscription',client_reference_id:offer.business_id,
-      line_items:[{price,quantity:1}],automatic_tax:{enabled:true},
+      line_items:[{price,quantity:1}],
+      // This is the test-only issuer; the merchant said they do not collect VAT.
+      // Do not alter actual Tax Settings or localize the sandbox GBP prices.
+      automatic_tax:{enabled:false},adaptive_pricing:{enabled:false},integration_identifier:INTEGRATION_IDENTIFIER,
       success_url:success,cancel_url:cancel,expires_at:checkoutExpiry,
       metadata:{billing_source:SOURCE,billing_price_id:price,billing_offer_id:offer.offer_id},
       ...(offer.promo?{discounts:[{promotion_code:config.welcomePromo}]}:{})};
@@ -43,6 +47,9 @@ export function buildSandboxCheckoutIssuer({config,resolveOffer,createSession,bi
     const session=await createSession(params,{idempotencyKey:'fukb-test-offer-'+offer.offer_id});
     if(session?.livemode!==false||!stripeId(session.id,'cs_test_')||
        session.mode!=='subscription'||session.status!=='open'||session.payment_status!=='unpaid'||
+       session.currency!=='gbp'||session.amount_subtotal!==(offer.plan==='monthly'?199:1499)||
+       session.amount_total!==(offer.plan==='monthly'?(offer.promo?99:199):1499)||
+       session.automatic_tax?.enabled!==false||
        session.client_reference_id!==offer.business_id||session.metadata?.billing_source!==SOURCE||
        session.metadata?.billing_price_id!==price||session.metadata?.billing_offer_id!==offer.offer_id||
        session.expires_at!==checkoutExpiry||typeof session.url!=='string')throw Error('Unexpected Stripe session');
@@ -56,3 +63,4 @@ export function buildSandboxCheckoutIssuer({config,resolveOffer,createSession,bi
     return {status:'ready',url:link.href};
   };
 }
+
