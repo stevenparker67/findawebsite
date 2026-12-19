@@ -15,7 +15,7 @@ jobs:
         env:
           POSTGRES_PASSWORD: fixture
         options: >-
-          --health-cmd pg_isready
+          --health-cmd pg_isready -U postgres
           --health-interval 5s
           --health-timeout 5s
           --health-retries 6
@@ -25,6 +25,7 @@ jobs:
           persist-credentials: false
           sparse-checkout: |
             /reviews.html
+            /listing-photo.js
             /tests/feedback-browser.py
             /staging/feedback-review.sql
             /staging/feedback-review.test.sql

@@ -6,7 +6,8 @@ from urllib.parse import urlsplit, parse_qs
 from playwright.sync_api import sync_playwright, expect
 
 root = Path(__file__).resolve().parents[1]
-html = (root / "reviews.html").read_text()
+html = (root / "reviews.html").read_text().replace("https://ogjavfzcfihsmghxchxi.supabase.co", "https://fixture.invalid")
+photo_js = (root / "listing-photo.js").read_text()
 rows = [
     dict(id="00000000-0000-4000-8000-000000000001", town="Dartford", topic="map", outcome="suggestion", comments="<img src=x onerror=alert(1)> Please add a map tip.", created_at="2026-12-17T09:00:00Z", reviewed=False),
     dict(id="00000000-0000-4000-8000-000000000002", town="York", topic="search", outcome="problem", comments="An old report.", created_at="2026-12-18T09:00:00Z", reviewed=True),
@@ -17,10 +18,14 @@ headers = {"Access-Control-Allow-Origin":"*", "Access-Control-Allow-Methods":"GE
 def respond(route):
     req = route.request
     u = urlsplit(req.url)
-    if u.netloc == "fixture.invalid":
-        return route.fulfill(status=200, content_type="text/html" if u.path=="/reviews.html" else "application/javascript", body=html if u.path=="/reviews.html" else "")
-    if u.netloc != "ogjavfzcfihsmghxchxi.supabase.co":
+    if u.netloc != "fixture.invalid":
         return route.abort()
+    if u.path == "/reviews.html":
+        return route.fulfill(status=200, content_type="text/html", body=html)
+    if u.path == "/listing-photo.js":
+        return route.fulfill(status=200, content_type="application/javascript", body=photo_js)
+    if u.path == "/favicon.ico":
+        return route.fulfill(status=204)
     if req.method == "OPTIONS":
         return route.fulfill(status=204, headers=headers)
     path=u.path
@@ -70,7 +75,11 @@ with sync_playwright() as p:
     page.locator("#email").fill("fixture@example.invalid")
     page.locator("#password").fill("fixture-password")
     page.get_by_role("button",name="Sign in").click()
-    expect(page.locator("#reports")).to_contain_text("Dartford")
+    try:
+        expect(page.locator("#reports")).to_contain_text("Dartford")
+    except AssertionError:
+        print("Fixture diagnostics:", errors, requests, page.locator("#status").text_content(), page.locator("#feedback-status").text_content())
+        raise
     expect(page.locator("#reports")).not_to_contain_text("York")
     expect(page.locator("#reports img")).to_have_count(0)
     fail["patch"]=True
