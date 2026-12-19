@@ -63,4 +63,23 @@ The sandbox ledger is deployed; the new webhook handler is not deployed.
 Full Stripe-to-handler-to-RPC delivery, concurrent delivery stress testing,
 production checkout authorization and production cutover remain pending.
 
-Genuine sandbox evidence was also retrieved through the authenticated Stripe API and processed by the staged validator: a matched checkout/initial invoice activated only its isolated, explicitly authorised fixture; a separate subscription's actual recurring invoice did not extend its access. The duplicate original invoice was rejected as a replay. The database transaction was rolled back and the three fixture/input/receipt counts returned zero. This was an API-record-to-database proof, not a live HTTP webhook delivery or a next-month renewal on the same subscription.
+## Authorised checkout issuance (19 December 2026)
+
+The new checkout issuer resolves a short-lived opaque token to an approved
+fixture, fixed plan/price, and reserved introductory-offer eligibility. The
+server creates a sandbox Checkout Session using a stable idempotency key;
+its URL is withheld until the database binds that exact session to the offer.
+The database refuses expired/unapproved offers, live session identifiers,
+cross-offer reuse and second introductory-offer reservations. The new
+`isolated-checkout-offers.sql` schema/RPCs were installed and tested with
+rolled-back synthetic records only; public roles cannot call them.
+The previous normalizer now accepts server-created sessions with the expected
+metadata marker, **subject to the existing independent ledger authorization**.
+The old payment-link format remains supported for historical sandbox records.
+The issuer and RPC/Stripe adapters are staged, not deployed; their HTTP
+behavior uses mock responses. Actual new sandbox Checkout Session creation is
+blocked until Stripe's test Tax Settings have a confirmed head-office address;
+no tax registration or account setting has been changed. Stripe Tax has no
+registrations in the sandbox. Production use also needs secure admin-side
+offer minting, actual webhooks and a launch review; unused introductory
+reservations are not automatically released in this implementation.

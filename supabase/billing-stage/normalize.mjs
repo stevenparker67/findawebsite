@@ -33,7 +33,12 @@ export function buildPaymentValidator(config) {
       if(o.object!=='checkout.session'||o.mode!=='subscription'||o.status!=='complete'||
          o.payment_status!=='paid'||!valid(o.id,checkoutPrefix)||!uuid(o.client_reference_id)||
          !valid(id(o.invoice),'in_')) return null;
-      const plan=forLink(id(o.payment_link));
+      // Server-generated sessions have no Payment Link. Use the server-owned
+      // metadata only to identify the candidate price; the ledger independently
+      // requires an exact authorized session/business/price association.
+      const plan=o.payment_link==null&&o.metadata?.billing_source==='fukb_authorized_checkout_v1'&&
+        uuid(o.metadata?.billing_offer_id)
+        ?plans.get(o.metadata.billing_price_id):forLink(id(o.payment_link));
       if(!plan) return null;
       const discount=o.total_details?.amount_discount;
       const promo=plan.promo&&discount===100&&list(o.discounts)?.length===1&&
