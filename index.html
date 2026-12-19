@@ -125,8 +125,9 @@ footer {
 <details open style="margin-bottom:12px;"><summary style="cursor:pointer;background:#102b46;color:white;padding:14px;border-radius:10px;font-weight:bold;">Essential places — show or hide options</summary><p>Zoom in on a town or centre the map on your location. Choose a type of place, then search this map area. Tap a blue marker for details. Mapped facilities are separate from advertised listings. Check opening times and access with the venue.</p>
 <p>Coverage is incomplete. Check access, charges and opening hours. Some car parks and toilets are private.</p>
 <details><summary style="cursor:pointer;padding:10px 0;">Map data and downloads</summary><p>Geofabrik UK / BBBike London / &copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a>, <a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener noreferrer">ODbL</a>. <a href="data/london-amenities.json">Download London source dataset</a>. <a href="data/uk-amenities/manifest.json">UK essential places index</a> · <a hidden href="data/uk-sports/manifest.json">UK sports dataset index</a>.</p></details>
-<label for="amenity-type"><strong>Choose a place or sport</strong></label><select id="amenity-type" style="width:100%;padding:12px;"><option value="">Select a type or hide places</option><optgroup label="Essential places"><option value="police">Police stations</option><option value="hospital">Hospitals</option><option value="doctors">GP surgeries</option><option value="pharmacy">Pharmacies</option><option value="station">Railway stations</option><option value="toilets">Mapped toilets</option><option value="parking">Mapped car parks</option><option value="library">Libraries</option><option value="atm">Cash machines</option></optgroup><optgroup label="Gyms &amp; Sports" hidden disabled><option value="sport-all">All sports</option><option value="sport-gym">Gyms &amp; fitness</option><option value="sport-swim">Swimming</option><option value="sport-football">Football</option><option value="sport-golf">Golf</option><option value="sport-bowls">Bowls</option><option value="sport-tennis">Tennis</option><option value="sport-cricket">Cricket</option><option value="sport-rugby">Rugby</option><option value="sport-combat">Boxing &amp; martial arts</option><option value="sport-yoga">Yoga &amp; Pilates</option><option value="sport-other">Other sports</option></optgroup></select><button type="button" id="amenity-near-me">Centre map on my location</button><label for="map-town"><strong>Or centre on a town</strong></label><input id="map-town" maxlength="100" placeholder="e.g. Dartford" autocomplete="off"><button type="button" id="centre-map-town">Centre map on this town</button><button type="button" id="load-amenities">Search this map area</button><p id="amenity-status" role="status">Zoom into a town to search.</p></details>
+<label for="amenity-type"><strong>Choose a place or sport</strong></label><select id="amenity-type" style="width:100%;padding:12px;"><option value="">Select a type or hide places</option><optgroup label="Essential places"><option value="police">Police stations</option><option value="hospital">Hospitals</option><option value="doctors">GP surgeries</option><option value="pharmacy">Pharmacies</option><option value="station">Railway stations</option><option value="toilets">Mapped toilets</option><option value="parking">Mapped car parks</option><option value="library">Libraries</option><option value="atm">Cash machines</option></optgroup><optgroup label="Gyms &amp; Sports" hidden disabled><option value="sport-all">All sports</option><option value="sport-gym">Gyms &amp; fitness</option><option value="sport-swim">Swimming</option><option value="sport-football">Football</option><option value="sport-golf">Golf</option><option value="sport-bowls">Bowls</option><option value="sport-tennis">Tennis</option><option value="sport-cricket">Cricket</option><option value="sport-rugby">Rugby</option><option value="sport-combat">Boxing &amp; martial arts</option><option value="sport-yoga">Yoga &amp; Pilates</option><option value="sport-other">Other sports</option></optgroup></select><button type="button" id="amenity-near-me">Centre map on my location</button><label for="map-town"><strong>Or centre on a town</strong></label><input id="map-town" maxlength="100" placeholder="e.g. Dartford" autocomplete="off"><button type="button" id="centre-map-town">Centre map on this town</button><label for="amenity-radius"><strong>Distance from map centre</strong></label><select id="amenity-radius" style="width:100%;padding:12px;margin-top:6px;"><option value="">Visible map area</option><option value="0.5">Within half a mile</option><option value="1">Within 1 mile</option><option value="5">Within 5 miles</option><option value="10">Within 10 miles</option></select><p style="font-size:13px;">Straight-line distance from map centre. To search near you, centre the map on your location first.</p><button type="button" id="load-amenities">Search this map area</button><p id="amenity-status" role="status">Zoom into a town to search.</p></details>
 <div id="business-map" style="height:360px;border-radius:12px;background:#e2e8f0;" aria-label="Business map showing public premises and approximate mobile service towns"></div>
+<details id="nearest-places" hidden style="margin-top:12px;background:white;padding:14px;border-radius:12px;"><summary id="nearest-heading" style="cursor:pointer;font-weight:bold;">Nearest mapped places</summary><ol id="nearest-list" style="padding-left:22px;"></ol><small>Distances are straight-line estimates from the map centre at the time of search. Check route and opening times before travelling.</small></details>
 <p id="map-status" role="status">Our map is growing! New businesses are added as our network grows across the UK. Check back regularly to discover more shops and services in your area.</p>
 <p><strong style="color:#185ac6">Blue shop</strong> · Public premises<br><strong style="color:#06764e">Green van</strong> · Approximate main town for mobile services<br>Online businesses appear in search only. Tap a marker for details.</p>
 <a href="register.html">Register your business</a>
@@ -259,6 +260,17 @@ let amenityVersion = 0;
 const amenityType = document.getElementById("amenity-type");
 const amenityStatus = document.getElementById("amenity-status");
 const amenityButton = document.getElementById("load-amenities");
+const amenityRadius=document.getElementById('amenity-radius');
+const nearestPlaces=document.getElementById('nearest-places');
+const nearestList=document.getElementById('nearest-list');
+function clearAmenityResults(){
+  amenityLayer?.clearLayers();nearestList.replaceChildren();nearestPlaces.hidden=true;
+}
+amenityRadius.addEventListener('change',()=>{
+  amenityVersion++;clearAmenityResults();
+  amenityStatus.textContent=amenityType.value?'Press Search this map area to find places.':'Choose a place or sport.';
+});
+
 let lastAmenityRequest = 0;
 const mapTownInput=document.getElementById('map-town');
 async function centreMapTown(){
@@ -274,7 +286,7 @@ async function centreMapTown(){
   if(!Array.isArray(point)||point.length!==2||!point.every(Number.isFinite)){
     amenityStatus.textContent='Town not found uniquely in our map index. Enter a different town, use your location, or move the map manually.';return;
   }
-  amenityLayer?.clearLayers();
+  clearAmenityResults();
   map.setView(point,14);
   amenityStatus.textContent='Centred on the approximate town centre for '+town+'. Choose a place or sport and search this map area.';
 }
@@ -287,6 +299,7 @@ document.getElementById("amenity-near-me").addEventListener("click", () => {
   amenityStatus.textContent = "Finding your location…";
   navigator.geolocation.getCurrentPosition(position => {
     if (version !== amenityVersion) return;
+    clearAmenityResults();
     map.setView([position.coords.latitude, position.coords.longitude], 14);
     amenityStatus.textContent = "Choose a place or sport, then press Search this map area.";
   }, () => {
@@ -295,7 +308,7 @@ document.getElementById("amenity-near-me").addEventListener("click", () => {
 });
 amenityType.addEventListener("change", () => {
   amenityVersion++;
-  if (amenityLayer) amenityLayer.clearLayers();
+  clearAmenityResults();
   amenityStatus.textContent = amenityType.value ? "Zoom into a town and press Search this map area." : "Map facilities hidden.";
 });
 document.getElementById("load-amenities").addEventListener("click", async () => {
@@ -303,14 +316,21 @@ document.getElementById("load-amenities").addEventListener("click", async () => 
   const version = ++amenityVersion;
   if (!map || !amenityLayer) { amenityStatus.textContent = "Map unavailable."; return; }
   if (!type) { amenityStatus.textContent = "Choose a place or sport."; return; }
-  const bounds = map.getBounds();
-  if (map.getZoom() < 12 || bounds.getNorth()-bounds.getSouth() > 0.2 || bounds.getEast()-bounds.getWest() > 0.3) { amenityStatus.textContent = "Zoom closer to a town before searching."; return; }
+  const mapBounds=map.getBounds(),center=mapBounds.getCenter();
+  const radius=Number(amenityRadius.value);
+  if(radius&&(center.lat<48||center.lat>62||center.lng<-12||center.lng>4)){
+    amenityStatus.textContent='Centre the map on a UK town before searching by distance.';return;
+  }
+  const latSpan=radius/68.9,lonSpan=latSpan/Math.cos((Math.abs(center.lat)+latSpan)*Math.PI/180);
+  const bounds=radius?L.latLngBounds([center.lat-latSpan,center.lng-lonSpan],[center.lat+latSpan,center.lng+lonSpan]):mapBounds;
+  if (!radius && (map.getZoom() < 12 || bounds.getNorth()-bounds.getSouth() > 0.2 || bounds.getEast()-bounds.getWest() > 0.3)) { amenityStatus.textContent = "Zoom closer to a town before searching."; return; }
   const allowed = ["police","hospital","doctors","pharmacy","station","toilets","parking","library","atm"];
   const sport=type.startsWith('sport-')?type.slice(6):'';
   if (!allowed.includes(type) && sport!=='all' && !Object.hasOwn(sportRules,sport)) return;
   const folder=sport?'data/uk-sports/':'data/uk-amenities/';
   if (Date.now() - lastAmenityRequest < 3000) { amenityStatus.textContent = "Please wait a few seconds before searching again."; return; }
-  amenityLayer.clearLayers();
+  clearAmenityResults();
+  if(radius)map.fitBounds(bounds,{padding:[12,12]});
   lastAmenityRequest = Date.now();
   amenityStatus.textContent = sport?"Loading sports venues…":"Loading essential places…";
   amenityButton.disabled = true;
@@ -338,7 +358,7 @@ document.getElementById("load-amenities").addEventListener("click", async () => 
           const key = y+"_"+x;
           if (Object.hasOwn(manifest.tiles,key)) keys.push(key);
         }
-      if (keys.length > 9) throw Error("Zoom closer to a town");
+      if (keys.length > (radius?20:9)) throw Error("Choose a smaller distance or zoom closer to a town");
       const tiles = await Promise.all(keys.map(async key => {
         const response = await fetch(folder+key+".json",{signal});
         if (!response.ok) throw Error("Local dataset unavailable");
@@ -350,12 +370,13 @@ document.getElementById("load-amenities").addEventListener("click", async () => 
     }
     if (!Array.isArray(data.places)) throw Error("Invalid dataset");
     if (version !== amenityVersion) return;
-    const elements = data.places.filter(p => (sport?(sport==='all'||p.category.split('|').includes(sport)):p.category===type) && Number.isFinite(p.lat) && Number.isFinite(p.lon) && bounds.contains([p.lat,p.lon]));
-    const center = bounds.getCenter();
-    elements.sort((a,b) => (a.lat-center.lat)**2 + ((a.lon-center.lng)*Math.cos(center.lat*Math.PI/180))**2 - (b.lat-center.lat)**2 - ((b.lon-center.lng)*Math.cos(center.lat*Math.PI/180))**2);
+    const elements=data.places.filter(p=>(sport?(sport==='all'||String(p.category).split('|').includes(sport)):p.category===type)&&Number.isFinite(p.lat)&&Number.isFinite(p.lon)&&bounds.contains([p.lat,p.lon]))
+      .map(place=>({place,miles:milesBetween(center.lat,center.lng,place.lat,place.lon)}))
+      .filter(entry=>!radius||entry.miles<=radius)
+      .sort((a,b)=>a.miles-b.miles);
     let count = 0;
     const limited = elements.length > 500;
-    for (const place of elements.slice(0,500)) {
+    for (const {place,miles} of elements.slice(0,500)) {
       const lat = place.lat ?? place.center?.lat, lon = place.lon ?? place.center?.lon;
       if (!Number.isFinite(lat) || !Number.isFinite(lon)) continue;
       const label = document.createElement("div");
@@ -366,6 +387,9 @@ document.getElementById("load-amenities").addEventListener("click", async () => 
         name.textContent+=' · '+types.join(', ');
       }
       label.appendChild(name);
+      const distanceLabel=document.createElement('p');
+      distanceLabel.textContent=miles.toFixed(2)+' miles from map search centre (straight-line)';
+      label.appendChild(distanceLabel);
       addRoutes(label,lat,lon);
       if (typeof place.name === "string" && place.name.trim()) {
         const lookup = document.createElement("a");
@@ -383,10 +407,22 @@ document.getElementById("load-amenities").addEventListener("click", async () => 
       note.textContent = "Directions use the mapped coordinates. Google Maps may show another business at the same site. Confirm the destination before travelling.";
       note.style.display = "block";
       label.appendChild(note);
-      L.circleMarker([lat,lon],{radius:7,color:"#1d4ed8",fillOpacity:0.8}).bindPopup(label).addTo(amenityLayer);
+      const marker=L.circleMarker([lat,lon],{radius:7,color:"#1d4ed8",fillOpacity:0.8}).bindPopup(label).addTo(amenityLayer);
+      if(count<10){
+        const item=document.createElement('li'),text=document.createElement('span'),show=document.createElement('button');
+        text.textContent=name.textContent+' — '+miles.toFixed(2)+' mi';
+        show.type='button';show.textContent='View on map';show.style.cssText='display:block;width:auto;padding:8px 12px;font-size:14px;';
+        show.setAttribute('aria-label','View '+name.textContent+' on map');
+        show.addEventListener('click',()=>{map.setView([lat,lon],Math.max(map.getZoom(),15));marker.openPopup();document.getElementById('business-map').scrollIntoView({block:'center'})});
+        item.append(text,show);nearestList.appendChild(item);
+      }
       count++;
     }
-    amenityStatus.textContent = count ? count+(sport?(count===1?" sports venue shown (":" sports venues shown ("):(count===1?" essential place shown (":" essential places shown ("))+coverage+"; coverage may be incomplete)."+(limited ? " Zoom closer to see more results." : "") : "No mapped places found in this map area. Coverage is incomplete; this does not mean no services exist.";
+    if(count){
+      document.getElementById('nearest-heading').textContent='Nearest '+Math.min(count,10)+' mapped '+(count===1?'place':'places');
+      nearestPlaces.hidden=false;nearestPlaces.open=true;
+    }
+    amenityStatus.textContent = count ? count+(sport?(count===1?" sports venue shown (":" sports venues shown ("):(count===1?" essential place shown (":" essential places shown ("))+coverage+"; coverage may be incomplete)."+(radius?' Within '+radius+' miles of map search centre.':'')+(limited ? " Choose a smaller distance or zoom closer to see more results." : "") : "No mapped places found in this map area or distance. Coverage is incomplete; this does not mean no services exist.";
   } catch (error) {
     if (version === amenityVersion) amenityStatus.textContent = (sport?"Sports venues unavailable (":"Essential places unavailable (") + error.message + "). Please try again later.";
   } finally {
@@ -417,11 +453,12 @@ function addRoutes(parent,lat,lon,businessId) {
   }
   parent.appendChild(routes);
 }
-function distanceMiles(lat, lon) {
-  const rad = n => n * Math.PI / 180;
-  const a = Math.sin(rad(lat - visitorPosition.latitude)/2)**2 + Math.cos(rad(visitorPosition.latitude))*Math.cos(rad(lat))*Math.sin(rad(lon - visitorPosition.longitude)/2)**2;
-  return 3958.8 * 2 * Math.asin(Math.sqrt(Math.min(1,a)));
+function milesBetween(fromLat,fromLon,lat,lon){
+  const rad=n=>n*Math.PI/180;
+  const a=Math.sin(rad(lat-fromLat)/2)**2+Math.cos(rad(fromLat))*Math.cos(rad(lat))*Math.sin(rad(lon-fromLon)/2)**2;
+  return 3958.8*2*Math.asin(Math.sqrt(Math.min(1,a)));
 }
+function distanceMiles(lat,lon){return milesBetween(visitorPosition.latitude,visitorPosition.longitude,lat,lon)}
 document.getElementById("use-location").addEventListener("click", () => {
   const status = document.getElementById("distance-status");
   if (!navigator.geolocation) { status.textContent = "Location unavailable on this device."; return; }

@@ -29,14 +29,34 @@ window.supabase={createClient:()=>({from:()=>({select:()=>{
   eq:async()=>({data:window.qaRows.filter(r=>!window.qaHidden.includes(r.id)&&(!chosen||chosen.includes(r.id)))})};
  return query;
 }})})};
+function bounds(a,b){return {getSouth:()=>a[0],getNorth:()=>b[0],getWest:()=>a[1],getEast:()=>b[1],getCenter:()=>({lat:(a[0]+b[0])/2,lng:(a[1]+b[1])/2}),contains:([lat,lon])=>lat>=a[0]&&lat<=b[0]&&lon>=a[1]&&lon<=b[1]}}
+let zoom=5;
 window.L={
- map:()=>({setView(point){window.qaMapCentre=point;return this},fitBounds(){return this}}),
+ latLngBounds:bounds,
+ map:()=>({setView(point,z){window.qaMapCentre=point;zoom=z;return this},fitBounds(b){if(b.getCenter){const c=b.getCenter();window.qaMapCentre=[c.lat,c.lng]}return this},getZoom(){return zoom},getBounds(){const [lat,lon]=window.qaMapCentre;return bounds([lat-.03,lon-.05],[lat+.03,lon+.05])}}),
  tileLayer:()=>({addTo(){return this}}),
  layerGroup:()=>({addTo(){return this},clearLayers(){}}),
  divIcon:()=>({}),
- marker:()=>({bindPopup(){return this},addTo(){return this}})
+ marker:()=>({bindPopup(){return this},addTo(){return this}}),
+ circleMarker:(point)=>({bindPopup(){return this},addTo(){return this},openPopup(){window.qaOpened=point;return this}})
 };
 """.replace('ROWS',json.dumps(rows))
+amenities=[
+    dict(name='Far pharmacy',category='pharmacy',lat=51.485,lon=.214),
+    dict(name='Near pharmacy',category='pharmacy',lat=51.451,lon=.214),
+    dict(name='Medium pharmacy',category='pharmacy',lat=51.459,lon=.214),
+    dict(name='Nearest pharmacy',category='pharmacy',lat=51.449,lon=.214),
+    dict(name='Outside pharmacy',category='pharmacy',lat=51.61,lon=.214)]
+sports=[dict(name='Local bowls club',category='bowls',lat=51.449,lon=.214)]
+def tile_data(rows):
+    import math
+    tiles={}
+    for place in rows:
+        key=f"{math.floor(place['lat']*4)}_{math.floor(place['lon']*4)}"
+        tiles.setdefault(key,[]).append(place)
+    return tiles
+amenity_tiles=tile_data(amenities)
+sport_tiles=tile_data(sports)
 def route(r):
     u=urlsplit(r.request.url)
     if u.hostname=='localhost':
@@ -46,8 +66,12 @@ def route(r):
             return r.fulfill(body=areas,content_type='application/javascript')
         if u.path=='/uk-town-centres.json':
             return r.fulfill(json={'towns':{'dartford':[51.447,0.214],'testville':[51.5,0]}})
-        if u.path.endswith('manifest.json'):
-            return r.fulfill(json={'schema':1,'tiles':{},'total':0})
+        if '/data/uk-' in u.path:
+            tiles=sport_tiles if 'uk-sports' in u.path else amenity_tiles
+            if u.path.endswith('manifest.json'):
+                return r.fulfill(json={'schema':1,'tiles':{k:len(v) for k,v in tiles.items()},'total':sum(map(len,tiles.values())),'categories':{'bowls':1}})
+            key=Path(u.path).stem
+            return r.fulfill(json={'places':tiles.get(key,[])})
     return r.abort()
 
 with sync_playwright() as pl:
@@ -116,6 +140,31 @@ with sync_playwright() as pl:
     page.wait_for_function("document.querySelector('#amenity-status').textContent.includes('not found uniquely')")
     assert page.evaluate('window.qaMapCentre')==[51.447,0.214]
     print('PASS: manual map town centring and unavailable-town handling')
+
+    page.select_option('#amenity-type','pharmacy')
+    page.select_option('#amenity-radius','0.5')
+    page.click('#load-amenities')
+    page.wait_for_function("document.querySelectorAll('#nearest-list li').length===2")
+    names_near=page.locator('#nearest-list li span').all_text_contents()
+    assert names_near[0].startswith('Nearest pharmacy') and names_near[1].startswith('Near pharmacy'),names_near
+    assert 'Within 0.5 miles' in page.inner_text('#amenity-status')
+    page.wait_for_timeout(3100)
+    page.select_option('#amenity-radius','5')
+    page.click('#load-amenities')
+    page.wait_for_function("document.querySelectorAll('#nearest-list li').length===4")
+    names_near=page.locator('#nearest-list li span').all_text_contents()
+    assert [x.split(' — ')[0] for x in names_near]==['Nearest pharmacy','Near pharmacy','Medium pharmacy','Far pharmacy'],names_near
+    assert 'Outside pharmacy' not in page.inner_text('#nearest-list')
+    page.get_by_role('button',name='View Nearest pharmacy on map').click()
+    assert page.evaluate('window.qaOpened')==[51.449,.214]
+    page.wait_for_timeout(3100)
+    page.select_option('#amenity-type','sport-bowls')
+    page.select_option('#amenity-radius','1')
+    page.click('#load-amenities')
+    page.wait_for_function("document.querySelectorAll('#nearest-list li').length===1")
+    assert 'Local bowls club' in page.inner_text('#nearest-list')
+    assert set(page.locator('#amenity-radius option').evaluate_all('(opts)=>opts.map(o=>o.value)'))=={'','0.5','1','5','10'}
+    print('PASS: exact map-centred radius filtering, distance-ranked nearest places, marker navigation and sports filtering')
 
     assert page.evaluate('document.documentElement.scrollWidth<=innerWidth+1')
     page.set_viewport_size({'width':1366,'height':900})
