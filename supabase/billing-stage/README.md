@@ -37,3 +37,28 @@ Before integration:
   delivery; audit public access and the existing production data;
 - only then review production migration/deployment, rollback and payment
   re-enablement. No payment re-enablement is implied by this branch.
+
+## Sandbox database milestone (19 December 2026)
+
+`isolated-ledger.sql` was installed in a dedicated `billing_stage` schema in
+FindAWebsite's existing Supabase project. It does not read or modify production
+listings/payments, or the earlier sandbox tables. The service-only RPC accepts
+test events only. The SQL regression script ran using synthetic data in a
+transaction rolled back at the end; no test rows remain. RLS is enabled on
+all four tables, and anonymous/authenticated users lack schema/RPC access.
+The sandbox's advisory transaction lock serializes valid event ingestion.
+
+Important: a client-provided business UUID alone is insufficient. The isolated
+ledger requires an independent server-authorised checkout session, business
+and price association. A production integration must generate and persist
+that binding securely before sending the customer to checkout; the current
+payment-link flow must not be treated as proof of business ownership.
+
+`handler.mjs` handles signature verification, Stripe payment evidence and
+durable response/retry outcomes via injected dependencies.
+`commit-adapter.mjs` calls the sandbox-only RPC with a server-held service role
+JWT; its HTTP behavior is tested with synthetic responses, not live credentials.
+Run all JavaScript tests with `node --test supabase/billing-stage/*.test.mjs`.
+The sandbox ledger is deployed; the new webhook handler is not deployed.
+Full Stripe-to-handler-to-RPC delivery, concurrent delivery stress testing,
+production checkout authorization and production cutover remain pending.
