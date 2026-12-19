@@ -81,7 +81,7 @@ with sync_playwright() as pl:
     panel=admin.locator("#listings details")
     panel.locator("summary").click()
     panel.get_by_role("button",name="Create 7-day link").click()
-    output=panel.get_by_role("textbox",name="Private report instructions")
+    output=panel.locator('textarea[aria-label="Private report instructions"]')
     expect(output).to_be_visible()
     message=output.input_value()
     link=re.search(r"https://fixture\.invalid/report\.html#report=[a-f0-9]{64}",message).group()
