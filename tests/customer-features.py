@@ -23,10 +23,21 @@ window.qaRows=ROWS;
 window.qaHidden=[];
 window.qaQueries=[];
 window.qaMapCentre=null;
-window.supabase={createClient:()=>({from:()=>({select:()=>{
- let chosen=null;
- const query={in:(col,values)=>{chosen=values;window.qaQueries.push(values);return query},
-  eq:async()=>({data:window.qaRows.filter(r=>!window.qaHidden.includes(r.id)&&(!chosen||chosen.includes(r.id)))})};
+window.qaPageCap=500;window.qaPages=[];window.qaFailAfter=null;
+window.supabase={createClient:()=>({from:()=>({select:(fields,options={})=>{
+ let chosen=null,cursor=null,limit=500;
+ const query={
+  in:(col,values)=>{chosen=values;window.qaQueries.push(values);return query},
+  eq:()=>query,
+  order:()=>query,
+  limit:n=>{limit=n;return query},
+  gt:(col,id)=>{cursor=id;return query},
+  then:(resolve,reject)=>Promise.resolve().then(()=>{
+   const visible=window.qaRows.filter(r=>!window.qaHidden.includes(r.id)&&(!chosen||chosen.includes(r.id))&&(!cursor||r.id>cursor)).sort((a,b)=>a.id.localeCompare(b.id));
+   window.qaPages.push({cursor,count:visible.length});
+   if(window.qaFailAfter!==null&&window.qaPages.length>window.qaFailAfter)return {data:null,error:{message:"fixture failure"}};
+   return {data:visible.slice(0,Math.min(limit,window.qaPageCap)),count:options.count==="exact"?visible.length:null};
+  }).then(resolve,reject)};
  return query;
 }})})};
 function bounds(a,b){return {getSouth:()=>a[0],getNorth:()=>b[0],getWest:()=>a[1],getEast:()=>b[1],getCenter:()=>({lat:(a[0]+b[0])/2,lng:(a[1]+b[1])/2}),contains:([lat,lon])=>lat>=a[0]&&lat<=b[0]&&lon>=a[1]&&lon<=b[1]}}
@@ -114,6 +125,34 @@ with sync_playwright() as pl:
     assert page.evaluate("localStorage.getItem('findukbusiness:favourites:v1')===null")
     print('PASS: favourites persist, ignore search filters, show only available listings and remove unavailable IDs')
 
+    # Real directory page, with a synthetic API limit lower than our requested batch size.
+    baseline=page.evaluate('window.qaRows')
+    page.evaluate("""() => {
+      window.qaHidden=[];
+      window.qaRows=Array.from({length:1207},(_,i)=>({
+       id:'80000000-0000-4000-8000-'+String(i).padStart(12,'0'),
+       business_name:i===1206?'Rare nationwide target':'Example listing '+i,
+       category:'Bakery',location:'UK Online',business_type:'online',description:'Fixture',website:'https://example.org'
+      }));
+      window.qaHidden=[window.qaRows[1205].id];window.qaPages=[];window.qaPageCap=333;
+    }""")
+    page.fill('#keyword','Rare nationwide target')
+    page.click('#search-directory')
+    expect(page.locator('#result-count')).to_have_text('1 matching business')
+    expect(page.get_by_role('heading',name='Rare nationwide target')).to_be_visible()
+    assert len(page.evaluate('window.qaPages'))==4
+    page.fill('#keyword','Example listing 1205')
+    page.click('#search-directory')
+    expect(page.locator('#result-count')).to_have_text('0 matching businesses')
+    page.evaluate('window.qaPages=[];window.qaFailAfter=1')
+    page.fill('#keyword','Example listing')
+    page.click('#search-directory')
+    expect(page.locator('#result-count')).to_have_text('Businesses could not be loaded. Please try searching again.')
+    expect(page.locator('#results .business')).to_have_count(0)
+    page.evaluate('(rows)=>{window.qaRows=rows;window.qaPageCap=500;window.qaFailAfter=null;window.qaPages=[]}',baseline)
+    print('PASS: nationwide search reaches listing beyond API limit, hides unavailable listing, fails closed on interrupted page')
+
+
     page.evaluate('window.qaHidden=[]')
     page.click('#reset-directory')
     page.wait_for_function("document.querySelector('#result-count').textContent==='5 matching businesses'")
@@ -172,3 +211,4 @@ with sync_playwright() as pl:
     assert not errors,errors
     print('PASS: no horizontal overflow at phone and desktop widths, no JavaScript errors')
     browser.close()
+

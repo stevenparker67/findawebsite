@@ -1,0 +1,50 @@
+name: Nationwide search and expiry acceptance
+on:
+  push:
+    branches: [stage-launch-batch]
+    paths: ['index.html','tests/customer-features.py','tests/directory-pages.test.cjs','tests/expiry-visibility.test.sql','.github/workflows/launch-search-stage.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  search:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            /index.html
+            /service-areas.js
+            /tests/customer-features.py
+            /tests/directory-pages.test.cjs
+          sparse-checkout-cone-mode: false
+      - run: node --test tests/directory-pages.test.cjs
+      - run: python3 -m pip install playwright==1.56.0
+      - name: Test nationwide search and existing customer controls
+        run: python3 tests/customer-features.py
+  expiry:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: fixture
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            /tests/expiry-visibility.test.sql
+          sparse-checkout-cone-mode: false
+      - name: Test production visibility rules on disposable rows
+        env:
+          PG_CONTAINER: ${{ job.services.postgres.id }}
+        run: docker exec -i "$PG_CONTAINER" psql -U postgres -v ON_ERROR_STOP=1 < tests/expiry-visibility.test.sql

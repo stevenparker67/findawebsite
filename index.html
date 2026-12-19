@@ -740,6 +740,34 @@ function resetViews(){
  for(const timer of visibleCards.values())clearTimeout(timer);
  visibleCards.clear();
 }
+// Page public listings in UUID order: never mistake the API row limit for the complete UK directory.
+const DIRECTORY_PAGE_SIZE=500;
+const DIRECTORY_FIELDS="id, business_name, website, category, location, description, image_url, founding_business, business_type, map_latitude, map_longitude, public_phone, service_24_hours";
+async function fetchDirectoryRows(client,savedIds,isCurrent){
+ const rows=[];
+ let cursor=null,expected=null;
+ while(isCurrent()){
+  let query=client.from("businesses").select(DIRECTORY_FIELDS,cursor===null?{count:"exact"}:{})
+    .eq("approved",true).order("id",{ascending:true}).limit(DIRECTORY_PAGE_SIZE);
+  if(savedIds)query=query.in("id",savedIds);
+  if(cursor!==null)query=query.gt("id",cursor);
+  const {data,error,count}=await query;
+  if(!isCurrent())return null;
+  if(error||!Array.isArray(data))throw Error("Directory page unavailable");
+  if(cursor===null&&Number.isSafeInteger(count)&&count>=0)expected=count;
+  if(!data.length)return rows;
+  for(const row of data){
+   const id=String(row.id||"").toLowerCase();
+   if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(id)||(cursor!==null&&id<=cursor))
+    throw Error("Directory page order invalid");
+   cursor=id;rows.push(row);
+  }
+  // Count saves a second request on a small directory, but a lower API limit
+  // must never cause early termination. If count isn't returned, exhaust pages.
+  if(expected!==null&&rows.length>=expected)return rows;
+ }
+ return null;
+}
 async function searchBusinesses(favouriteMode=false) {
   savedOnly=favouriteMode===true;
   unavailableIds=[];
@@ -762,10 +790,8 @@ const covers = window.serviceAreas?.matcher(location) ||
   let data=[],error=null;
   if(!savedOnly||savedIds.length){
     try{
-      let query=db.from("businesses")
-        .select("id, business_name, website, category, location, description, image_url, founding_business, business_type, map_latitude, map_longitude, public_phone, service_24_hours");
-      if(savedOnly)query=query.in("id",savedIds);
-      ({data,error}=await query.eq("approved",true));
+      data=await fetchDirectoryRows(db,savedOnly?savedIds:null,()=>currentSearch===searchVersion);
+      if(data===null)return;
     }catch(e){error=e}
   }
   if (currentSearch !== searchVersion) return;
@@ -980,3 +1006,4 @@ document.getElementById("reset-directory").addEventListener("click", () => { doc
 </footer>
 </body>
 </html>
+
