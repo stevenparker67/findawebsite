@@ -1,0 +1,20 @@
+name: Check sandbox payment normalizer
+on:
+  workflow_dispatch:
+  push:
+    branches: [check-isolated-guest-database, main]
+    paths: ['tests/sandbox-payment-normalizer.mjs', '.github/workflows/sandbox-payment-check.yml']
+permissions:
+  contents: read
+jobs:
+  normalized-periods:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: tests/sandbox-payment-normalizer.mjs
+          sparse-checkout-cone-mode: false
+      - name: Run synthetic payment and renewal cases
+        run: node tests/sandbox-payment-normalizer.mjs
