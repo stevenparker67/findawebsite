@@ -92,7 +92,7 @@ footer {
 
 <section class="hero">
   <h1>Discover Businesses. Find Something New.</h1>
-  <p>Discover local shops, trusted services and businesses across the UK.</p>
+  <p>Discover local shops, services and businesses across the UK.</p>
   <p style="font-weight:bold;color:#087d65;">Free for everyone to search and discover businesses.</p>
   
 
@@ -422,7 +422,7 @@ document.getElementById("load-amenities").addEventListener("click", async () => 
       document.getElementById('nearest-heading').textContent='Nearest '+Math.min(count,10)+' mapped '+(count===1?'place':'places');
       nearestPlaces.hidden=false;nearestPlaces.open=true;
     }
-    amenityStatus.textContent = count ? count+(sport?(count===1?" sports venue shown (":" sports venues shown ("):(count===1?" essential place shown (":" essential places shown ("))+coverage+"; coverage may be incomplete)."+(radius?' Within '+radius+' miles of map search centre.':'')+(limited ? " Choose a smaller distance or zoom closer to see more results." : "") : "No mapped places found in this map area or distance. Coverage is incomplete; this does not mean no services exist.";
+    amenityStatus.textContent = count ? count+(sport?(count===1?" sports venue shown (":" sports venues shown ("):(count===1?" essential place shown (":" essential places shown ("))+coverage+"; coverage may be incomplete)."+(radius?' Within '+radius+(radius===1?' mile':' miles')+' of map search centre.':'')+(limited ? " Choose a smaller distance or zoom closer to see more results." : "") : "No mapped places found in this map area or distance. Coverage is incomplete; this does not mean no services exist.";
   } catch (error) {
     if (version === amenityVersion) amenityStatus.textContent = (sport?"Sports venues unavailable (":"Essential places unavailable (") + error.message + "). Please try again later.";
   } finally {
