@@ -63,7 +63,7 @@ button:disabled{opacity:.6}
 </form></details>
 <details style="margin-top:1rem">
 <summary id="notice-summary" style="cursor:pointer;font-size:1.2rem;font-weight:700">Free listing expiry reminders</summary>
-<p>Checked whenever you open or refresh reviews. Reminders are due 30 and 7 days before expiry. Only the most recent reminder is shown. No emails are sent automatically. Copy the message into your email app, then mark it sent.</p>
+<p>Checked whenever you open or refresh reviews. Reminders are due 30, 7 and 1 day before expiry, and when a listing expires. Only the most recent notice is shown; expiry notices are retained here for seven days. Automatic delivery is off before launch. Open or copy the message, send it yourself, then mark it sent.</p>
 <div id="notices"></div>
 </details>
 <h2>Local advertising limits</h2>
@@ -370,16 +370,17 @@ async function loadReminders(args={}){
  try{
   const rows=await api('/rest/v1/rpc/founding_reminders',args);
   if(number!==noticeRequest)return;
-  const count=rows.filter(r=>r.stage&&!r.recorded).length;
+  const count=rows.filter(r=>[30,7,1,0].includes(r.stage)&&!r.recorded).length;
   summary.textContent='Free listing expiry reminders · '+count+' due';
-  byId('notices').textContent=rows.length?'':'No active free listings.';
+  byId('notices').textContent=rows.length?'':'No active or recently expired free listings.';
   const date=new Intl.DateTimeFormat('en-GB',{dateStyle:'long',timeStyle:'short',timeZone:'Europe/London'});
   for(const r of rows){
    const end=date.format(new Date(r.expires))+' UK time';
+   const due=[30,7,1,0].includes(r.stage),expired=r.stage===0;
    const status=r.recorded?'Marked sent · '+date.format(new Date(r.recorded)):
-    r.stage?r.stage+'-day reminder due':'First reminder due 30 days before expiry';
-   const box=card('notices',r.name,'Free listing ends '+end+'\n'+status);
-   if(!r.stage||r.recorded)continue;
+    expired?'Expiry notice due':due?(r.stage===1?'Final reminder due':r.stage+'-day reminder due'):'First reminder due 30 days before expiry';
+   const box=card('notices',r.name,(expired?'Free listing ended ':'Free listing ends ')+end+'\n'+status);
+   if(!due||r.recorded)continue;
    const address=document.createElement('p'),message=document.createElement('textarea');
    address.textContent=r.contact||'No email address on file';
    message.readOnly=true;message.rows=14;
@@ -388,7 +389,12 @@ async function loadReminders(args={}){
    const moreStats=stats?.activity?'\n\nListing views, phone taps and directions taps (tracking from 17 December 2026)\n'+[['views','Listing views'],['phone','Phone taps'],['directions','Directions taps']].map(([k,label])=>label+' · '+stats.activity[k].recent+' in the last 30 days, '+stats.activity[k].year_total+' in the last 365 days').join('\n'):'';
    const activity=stats&&[stats.recent,stats.year_total].every(Number.isSafeInteger)?
     'Your recorded website clicks\nLast 30 days · '+stats.recent+'\nLast 365 days · '+stats.year_total+moreStats+'\n\nFigures up to '+new Date(stats.as_of+'T12:00:00Z').toLocaleDateString('en-GB',{timeZone:'Europe/London'})+' include today. Views count once per page load when at least half the listing is on screen for a second. Repeat visits and automated activity can affect totals. Taps don’t confirm visits, calls, journeys or sales.\n\n':'';
-   message.value='Your free Find UK Business listing ends soon\n\nHello '+r.name+',\n\n'+activity+'Your free listing ends on '+end+'. You won’t be charged automatically. Your listing will disappear from search when the free period ends unless you renew. If you’d like to keep advertising, please reply to this email.\n\nThank you,\nFind UK Business';
+   const subject=expired?'Your free Find UK Business listing has ended':r.stage===1?'Final reminder: your free Find UK Business listing':'Your free Find UK Business listing ends soon';
+   const timing=expired?'Your free listing ended on '+end+'. It is no longer displayed in search. You have not been charged. If you would like to advertise again, please reply to this email.':'Your free listing ends on '+end+'. You won’t be charged automatically. Your listing will disappear from search when the free period ends unless you renew. If you’d like to keep advertising, please reply to this email.';
+   message.value=subject+'\n\nHello '+r.name+',\n\n'+activity+timing+'\n\nThank you,\nFind UK Business';
+   if(typeof r.contact==='string'&&/^[^\s@?&#]+@[^\s@?&#]+\.[^\s@?&#]+$/.test(r.contact)){
+    const draft=document.createElement('a');draft.textContent='Open email draft';draft.href='mailto:'+encodeURIComponent(r.contact)+'?subject='+encodeURIComponent(subject)+'&body='+encodeURIComponent(message.value);draft.style.cssText='display:block;margin:12px 0;color:#102b46;font-weight:bold';box.append(draft);
+   }
    const done=document.createElement('button');
    done.textContent='Mark as already sent';
    done.onclick=()=>{
