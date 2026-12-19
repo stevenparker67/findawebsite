@@ -384,6 +384,58 @@ jobs:
           SELECT qa.check((SELECT count(id)=4 FROM public.businesses),'only active guest, paid and founding listings plus approved owner visible');
           SELECT qa.check((SELECT count(id)=0 FROM public.businesses WHERE business_name IN ('Expired paid','Missing expiry','Expired founding')),'expired and missing-expiry listings hidden');
           RESET ROLE;
+          -- Exercise the actual database photo validation trigger with synthetic JPEGs.
+          CREATE OR REPLACE FUNCTION private.prepare_listing_photo()
+           RETURNS trigger
+           LANGUAGE plpgsql
+           SECURITY DEFINER
+           SET search_path TO ''
+          AS $function$
+          declare
+           data bytea; pos int:=2; marker int; size int; w int; h int; seen_scan boolean:=false;
+          begin
+           if new.photo_jpeg is null then return new; end if;
+           if octet_length(new.photo_jpeg) not between 128 and 131072 or new.photo_jpeg ~ '[^A-Za-z0-9+/=]' then raise exception 'Invalid photo size or encoding'; end if;
+           data:=decode(new.photo_jpeg,'base64');
+           if substring(data,1,2)<>decode('ffd8','hex') or substring(data,length(data)-1,2)<>decode('ffd9','hex') then raise exception 'Invalid JPEG';end if;
+           while pos+4<length(data) loop
+            if get_byte(data,pos)<>255 then raise exception 'Invalid JPEG marker';end if;
+            marker:=get_byte(data,pos+1);
+            size:=256*get_byte(data,pos+2)+get_byte(data,pos+3);
+            if size<2 or pos+2+size>length(data)-2 then raise exception 'Invalid JPEG segment';end if;
+            if marker in (192,194) then
+             if size<8 or w is not null then raise exception 'Invalid frame';end if;
+             h:=256*get_byte(data,pos+5)+get_byte(data,pos+6);
+             w:=256*get_byte(data,pos+7)+get_byte(data,pos+8);
+             if h not between 1 and 960 or w not between 1 and 960 then raise exception 'Photo dimensions too large';end if;
+            elsif marker=218 then
+             seen_scan:=true;exit;
+            elsif marker not in (224,226,219,196,221) then raise exception 'Unexpected JPEG segment';end if;
+            pos:=pos+size+2;
+           end loop;
+           if not seen_scan or w is null then raise exception 'Incomplete JPEG';end if;
+           perform pg_advisory_xact_lock(hashtextextended('business-photo-budget',0));
+           if (select coalesce(sum(octet_length(photo_jpeg)),0) from public.businesses where id is distinct from new.id)+octet_length(new.photo_jpeg)>104857600 then raise exception 'Photo storage full';end if;
+           new.image_url:='photo:'||new.id::text;
+           return new;
+          end$function$;
+          CREATE TRIGGER check_replacement_photo BEFORE UPDATE OF photo_jpeg ON public.businesses FOR EACH ROW WHEN (((new.photo_jpeg IS NOT NULL) AND (new.photo_jpeg IS DISTINCT FROM old.photo_jpeg))) EXECUTE FUNCTION private.prepare_listing_photo();
+          CREATE TRIGGER prepare_listing_photo BEFORE INSERT ON public.businesses FOR EACH ROW WHEN ((new.photo_jpeg IS NOT NULL)) EXECUTE FUNCTION private.prepare_listing_photo();
+          SELECT set_config('qa.photo_ok','/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAYEBAUEBAYFBQUGBgYHCQ4JCQgICRINDQoOFRIWFhUSFBQXGiEcFxgfGRQUHScdHyIjJSUlFhwpLCgkKyEkJST/2wBDAQYGBgkICREJCREkGBQYJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCT/wAARCAAIAAgDASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwDjKKKK90/Kj//Z',false);
+          SELECT set_config('qa.photo_large','/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAYEBAUEBAYFBQUGBgYHCQ4JCQgICRINDQoOFRIWFhUSFBQXGiEcFxgfGRQUHScdHyIjJSUlFhwpLCgkKyEkJST/2wBDAQYGBgkICREJCREkGBQYJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCT/wAARCAAIA+gDASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwDjKKKK90/KgooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKAP/9k=',false);
+          SET ROLE authenticated;
+          SELECT set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000001',false);
+          SELECT set_config('qa.photo_invite',public.issue_guest_invite(3),false);
+          RESET ROLE;
+          SELECT set_config('request.jwt.claim.sub','',false);
+          SET ROLE anon;
+          SELECT qa.expect_error('SELECT public.apply_listing(qa.application(3,current_setting(''qa.photo_invite'')) || jsonb_build_object(''photo_jpeg'',repeat(''A'',128)),''guest3'')','Invalid JPEG');
+          SELECT qa.expect_error('SELECT public.apply_listing(qa.application(3,current_setting(''qa.photo_invite'')) || jsonb_build_object(''photo_jpeg'',current_setting(''qa.photo_large'')),''guest3'')','Photo dimensions too large');
+          SELECT qa.check(public.apply_listing(qa.application(3,current_setting('qa.photo_invite')) || jsonb_build_object('photo_jpeg',current_setting('qa.photo_ok')),'guest3')='received','valid JPEG registration after rejected files');
+          RESET ROLE;
+          SELECT qa.check((SELECT image_url='photo:'||id::text AND photo_jpeg=current_setting('qa.photo_ok') AND NOT approved FROM public.businesses WHERE id='20000000-0000-4000-8000-000000000003'),'backend stores valid JPEG as listing photo');
+          SELECT qa.expect_error('UPDATE public.businesses SET photo_jpeg=current_setting(''qa.photo_large'') WHERE id=''20000000-0000-4000-8000-000000000003''','Photo dimensions too large');
+          SELECT qa.check((SELECT photo_jpeg=current_setting('qa.photo_ok') FROM public.businesses WHERE id='20000000-0000-4000-8000-000000000003'),'invalid photo replacement leaves existing photo intact');
           SELECT 'ISOLATED INVITATION AND VISIBILITY REGRESSION PASSED' AS result;
           
           SQL
