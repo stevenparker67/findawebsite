@@ -1,3 +1,4 @@
+"$schema" = "https://open-api.netlify.com/netlify.schema.json"
 # Use the same public-only build verified by the portable directory workflow.
 [build]
   command = "python3 tools/build_directory.py"
@@ -6,21 +7,5 @@
 [build.processing.html]
   pretty_urls = false
 
-[[headers]]
-  for = "/*"
-  [headers.values]
-    X-Content-Type-Options = "nosniff"
-    X-Frame-Options = "DENY"
-    Referrer-Policy = "strict-origin-when-cross-origin"
-    # Keep the test copy out of search until the public launch.
-    X-Robots-Tag = "noindex, nofollow"
-
-[[headers]]
-  for = "/report.html"
-  [headers.values]
-    Cache-Control = "private, no-store"
-
-[[headers]]
-  for = "/reviews.html"
-  [headers.values]
-    Cache-Control = "private, no-store"
+# Response headers are generated in dist/_headers by build_directory.py.
+# This also preserves them if the packaged dist directory is uploaded directly.

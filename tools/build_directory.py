@@ -33,7 +33,13 @@ for name in ["beta.html","privacy.html","terms.html","report.html","service-area
 def script_digest(data):
     return 'sha256-' + base64.b64encode(hashlib.sha256(data).digest()).decode('ascii')
 
-headers = []
+# Carry all response headers in the publish folder, including for a ZIP upload.
+# Keep the beta out of search until Steven authorises the launch.
+headers = ['/*',
+           '  X-Content-Type-Options: nosniff',
+           '  X-Frame-Options: DENY',
+           '  Referrer-Policy: strict-origin-when-cross-origin',
+           '  X-Robots-Tag: noindex, nofollow']
 for page in ('reviews.html', 'report.html'):
     file = out / page
     html = file.read_text(encoding='utf-8')
@@ -55,7 +61,8 @@ for page in ('reviews.html', 'report.html'):
         "img-src data: blob:; connect-src https://ogjavfzcfihsmghxchxi.supabase.co; "
         "base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
     )
-    headers.extend([f'/{page}', f'  Content-Security-Policy: {policy}'])
+    headers.extend([f'/{page}', f'  Content-Security-Policy: {policy}',
+                    '  Cache-Control: private, no-store'])
 # Restrict scripts on public pages while preserving map tiles and photos.
 for page in ('index.html', 'register.html', 'beta.html', 'privacy.html', 'terms.html'):
     html = (out / page).read_text(encoding='utf-8')
@@ -148,4 +155,5 @@ except OSError:
         previous.rename(target)
     raise
 stage.cleanup()
+
 

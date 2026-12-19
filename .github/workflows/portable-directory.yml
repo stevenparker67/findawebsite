@@ -2,8 +2,8 @@ name: Verify portable directory build
 on:
   workflow_dispatch:
   push:
-    branches: [main]
-    paths: ['tools/build_directory.py', '.github/workflows/portable-directory.yml']
+    branches: [main, stage-launch-batch]
+    paths: ['tools/build_directory.py', 'tools/verify_release_package.py', 'netlify.toml', 'staging/combined-release.md', '.github/workflows/portable-directory.yml']
 permissions:
   contents: read
 jobs:
@@ -20,14 +20,19 @@ jobs:
             /*.js
             /uk-town-centres.json
             /tools/build_directory.py
+            /tools/verify_release_package.py
+            /netlify.toml
             /data/london-amenities.json
             /data/uk-amenities/
             /data/uk-sports/
       - name: Check every listed map tile and stage public files
         run: python3 tools/build_directory.py
+      - name: Verify the combined public package and its security headers
+        run: python3 tools/verify_release_package.py
       - uses: actions/upload-artifact@v4
         with:
           name: directory-site
           path: dist/
           retention-days: 3
           if-no-files-found: error
+
