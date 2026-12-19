@@ -1,0 +1,389 @@
+name: Check isolated guest database
+on:
+  workflow_dispatch:
+  push:
+    branches: [check-isolated-guest-database, main]
+    paths: ['.github/workflows/guest-database-check.yml']
+permissions:
+  contents: read
+jobs:
+  guest-regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: test-only-password
+          POSTGRES_DB: directory_qa
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d directory_qa"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    steps:
+      - name: Test offline database fixture using synthetic accounts
+        env:
+          PGPASSWORD: test-only-password
+        run: |
+          psql -h 127.0.0.1 -U postgres -d directory_qa -v ON_ERROR_STOP=1 <<'SQL'
+          \set ON_ERROR_STOP on
+          -- Isolated PostgreSQL fixture: definitions and policies inspected 2026-12-19.
+          -- No real accounts, payment credentials, live data, email hooks or production connection.
+          -- Focus: online complimentary applications; physical trade queues are a separate test.
+          CREATE ROLE anon NOLOGIN;
+          CREATE ROLE authenticated NOLOGIN;
+          CREATE SCHEMA auth;
+          CREATE SCHEMA private;
+          CREATE SCHEMA qa;
+          CREATE TABLE auth.users(id uuid PRIMARY KEY);
+          CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS $$ SELECT nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$;
+          GRANT USAGE ON SCHEMA auth, private, qa TO anon, authenticated;
+          CREATE TABLE public.admin_memberships (
+            user_id uuid NOT NULL,
+            CONSTRAINT admin_memberships_pkey PRIMARY KEY (user_id),
+            CONSTRAINT admin_memberships_user_id_fkey FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE
+          );
+          ALTER TABLE public.admin_memberships ENABLE ROW LEVEL SECURITY;
+          CREATE TABLE public.businesses (
+            id uuid DEFAULT gen_random_uuid() NOT NULL,
+            business_name text NOT NULL,
+            website text NOT NULL,
+            category text NOT NULL,
+            location text NOT NULL,
+            description text,
+            email text,
+            image_url text,
+            approved boolean DEFAULT false NOT NULL,
+            created_at timestamp with time zone DEFAULT now(),
+            payment_status text DEFAULT 'unpaid'::text NOT NULL,
+            founding_business boolean DEFAULT false NOT NULL,
+            free_until timestamp with time zone,
+            founding_slot integer,
+            founding_requested boolean DEFAULT false NOT NULL,
+            paid_until timestamp with time zone,
+            business_type text,
+            map_latitude double precision,
+            map_longitude double precision,
+            public_phone text,
+            service_24_hours boolean DEFAULT false NOT NULL,
+            owner_business boolean DEFAULT false NOT NULL,
+            founding_area text,
+            photo_jpeg text,
+            guest_months smallint,
+            guest_until timestamp with time zone,
+            CONSTRAINT businesses_business_type_check CHECK ((business_type = ANY (ARRAY['physical'::text, 'online'::text, 'mobile'::text]))),
+            CONSTRAINT businesses_check CHECK (((founding_area IS NULL) = (founding_slot IS NULL))),
+            CONSTRAINT businesses_founding_area_founding_slot_key UNIQUE (founding_area, founding_slot),
+            CONSTRAINT businesses_founding_slot_check CHECK (((founding_slot >= 1) AND (founding_slot <= 50))),
+            CONSTRAINT businesses_pkey PRIMARY KEY (id),
+            CONSTRAINT businesses_public_phone_check CHECK (((public_phone IS NULL) OR (public_phone ~ '^[+0-9][0-9 ()-]{6,24}$'::text))),
+            CONSTRAINT founding_business_valid CHECK ((((founding_business = false) AND (founding_slot IS NULL) AND (free_until IS NULL)) OR ((founding_business = true) AND (founding_slot IS NOT NULL) AND (free_until IS NOT NULL)))),
+            CONSTRAINT guest_terms CHECK ((((guest_months IS NULL) AND (guest_until IS NULL)) OR ((guest_months IS NOT NULL) AND (guest_months = ANY (ARRAY[3, 6])) AND (NOT founding_requested) AND (NOT founding_business) AND (NOT owner_business) AND ((NOT approved) OR (guest_until IS NOT NULL))))),
+            CONSTRAINT public_map_coordinates_check CHECK ((((map_latitude IS NULL) AND (map_longitude IS NULL)) OR ((NOT (business_type IS DISTINCT FROM 'physical'::text)) AND (map_latitude IS NOT NULL) AND (map_longitude IS NOT NULL) AND ((map_latitude >= (49)::double precision) AND (map_latitude <= (61)::double precision)) AND ((map_longitude >= ('-9'::integer)::double precision) AND (map_longitude <= (3)::double precision)))))
+          );
+          ALTER TABLE public.businesses ENABLE ROW LEVEL SECURITY;
+          CREATE TABLE public.business_review_history (
+            id uuid DEFAULT gen_random_uuid() NOT NULL,
+            business_id uuid NOT NULL,
+            reviewer_id uuid NOT NULL,
+            decision text NOT NULL,
+            reason text NOT NULL,
+            identity_checked boolean DEFAULT false NOT NULL,
+            contact_checked boolean DEFAULT false NOT NULL,
+            listing_checked boolean DEFAULT false NOT NULL,
+            decided_at timestamp with time zone DEFAULT now() NOT NULL,
+            CONSTRAINT business_review_history_business_id_fkey FOREIGN KEY (business_id) REFERENCES businesses(id) ON DELETE CASCADE,
+            CONSTRAINT business_review_history_check CHECK (((decision <> 'approved'::text) OR (identity_checked AND contact_checked AND listing_checked))),
+            CONSTRAINT business_review_history_decision_check CHECK ((decision = ANY (ARRAY['approved'::text, 'rejected'::text]))),
+            CONSTRAINT business_review_history_pkey PRIMARY KEY (id),
+            CONSTRAINT business_review_history_reason_check CHECK (((char_length(btrim(reason)) >= 1) AND (char_length(btrim(reason)) <= 2000)))
+          );
+          ALTER TABLE public.business_review_history ENABLE ROW LEVEL SECURITY;
+          CREATE TABLE private.guest_invites (
+            digest bytea NOT NULL,
+            months smallint NOT NULL,
+            issued_by uuid NOT NULL,
+            expires_at timestamp with time zone DEFAULT (now() + '14 days'::interval) NOT NULL,
+            used_by uuid,
+            used_at timestamp with time zone,
+            CONSTRAINT guest_invites_months_check CHECK ((months = ANY (ARRAY[3, 6]))),
+            CONSTRAINT guest_invites_pkey PRIMARY KEY (digest),
+            CONSTRAINT guest_invites_used_by_key UNIQUE (used_by)
+          );
+          ALTER TABLE private.guest_invites ENABLE ROW LEVEL SECURITY;
+          -- The online guest path exits before trade allocation; a minimal empty queue is enough to exercise that branch.
+          CREATE TABLE private.trade_queue(bid uuid PRIMARY KEY, blocked text, trade text, towns text[], plan text);
+          CREATE TABLE public.founding_allocations(area_key text,slot integer);
+          ALTER TABLE private.trade_queue ENABLE ROW LEVEL SECURITY;
+          ALTER TABLE public.founding_allocations ENABLE ROW LEVEL SECURITY;
+          CREATE OR REPLACE FUNCTION private.apply_listing(p_data jsonb, p_plan text)
+           RETURNS text
+           LANGUAGE plpgsql
+           SECURITY DEFINER
+           SET search_path TO ''
+          AS $function$
+          declare v_id uuid:=(p_data->>'id')::uuid;
+          begin
+           if p_plan in ('guest3','guest6') then
+             if v_id is null then raise exception 'Application ID required'; end if;
+             update private.guest_invites set used_by=v_id,used_at=now()
+              where digest=sha256(convert_to(p_data->>'invite','UTF8')) and used_at is null and expires_at>now() and p_plan='guest'||months::text;
+             if not found then raise exception 'Invalid or expired invitation'; end if;
+           elsif p_plan is distinct from 'founding' then
+             raise exception 'Paid registration is temporarily paused. Please refresh to apply for a free founding place.';
+           end if;
+           if p_plan is null or p_plan not in ('monthly','yearly','founding','guest3','guest6') or coalesce(p_data->>'business_type','') not in ('mobile','physical','online') then raise exception 'Invalid application'; end if;
+           if coalesce(length(p_data->>'business_name'),0) not between 1 and 150
+           or coalesce(length(p_data->>'category'),0) not between 1 and 100
+           or coalesce(length(p_data->>'description'),0) not between 1 and 500
+           or (p_data->>'business_name') !~ '[^[:space:]]'
+           or (p_data->>'category') !~ '[^[:space:]]'
+           or (p_data->>'description') !~ '[^[:space:]]'
+           or (p_data->>'business_name') ~ '[[:cntrl:]]'
+           or (p_data->>'category') ~ '[[:cntrl:]]'
+           or (p_data->>'business_type'<>'online' and coalesce(p_data->>'location','') !~ '[^[:space:]]')
+           or length(p_data->>'email')>254
+           or coalesce(p_data->>'email','') !~ '^[^@[:space:][:cntrl:]]+@[^@[:space:][:cntrl:]]+$'
+           or length(p_data->>'website')>2048
+           or coalesce(p_data->>'website','') !~* '^https?://[a-z0-9-]+(\.[a-z0-9-]+)+(:[0-9]{1,5})?([/?#][^[:space:][:cntrl:]]*)?$'
+           or position(chr(92) in p_data->>'website')>0
+           then raise exception 'Check the application details'; end if;
+           perform set_config('app.listing_plan',p_plan,true);
+           insert into public.businesses(id,business_name,website,email,category,location,business_type,public_phone,service_24_hours,description,founding_requested,guest_months,photo_jpeg)
+           values(v_id,p_data->>'business_name',p_data->>'website',p_data->>'email',p_data->>'category',case when p_data->>'business_type'='online' then 'UK Online' else p_data->>'location' end,p_data->>'business_type',p_data->>'public_phone',coalesce((p_data->>'service_24_hours')::boolean,false),p_data->>'description',p_plan='founding',case p_plan when 'guest3' then 3 when 'guest6' then 6 end,p_data->>'photo_jpeg');
+           perform set_config('app.listing_plan','',true);
+           if exists(select from private.trade_queue where bid=v_id and blocked is not null) then return 'waiting';end if;
+           return 'received';
+          end$function$;
+          CREATE OR REPLACE FUNCTION private.issue_guest_invite(p_months integer)
+           RETURNS text
+           LANGUAGE plpgsql
+           SECURITY DEFINER
+           SET search_path TO ''
+          AS $function$
+          declare code text:=gen_random_uuid()::text;
+          begin
+           if auth.uid() is null or not exists(select from public.admin_memberships where user_id=auth.uid()) then raise exception 'Administrator required' using errcode='42501';end if;
+           if p_months is null or p_months not in (3,6) then raise exception 'Invalid duration';end if;
+           insert into private.guest_invites(digest,months,issued_by) values(sha256(convert_to(code,'UTF8')),p_months,auth.uid());
+           return code;
+          end $function$;
+          CREATE OR REPLACE FUNCTION private.review_business(p_id uuid, p_decision text, p_reason text, p_identity boolean, p_contact boolean, p_listing boolean)
+           RETURNS void
+           LANGUAGE plpgsql
+           SECURITY DEFINER
+           SET search_path TO ''
+          AS $function$
+          declare
+            app public.businesses%rowtype;
+            v_area_key text;
+            place_number integer;
+          begin
+          if auth.uid() is null or not exists(select 1 from public.admin_memberships where user_id=auth.uid()) then raise exception 'Administrator access required' using errcode='42501'; end if;
+          if p_decision is null or p_decision not in ('approved','rejected') or p_reason is null or length(btrim(p_reason)) not between 1 and 2000 then raise exception 'Invalid decision or reason'; end if;
+          if p_decision='approved' and not (coalesce(p_identity,false) and coalesce(p_contact,false) and coalesce(p_listing,false)) then raise exception 'Verification incomplete'; end if;
+          select * into app from public.businesses where id=p_id and approved=false for update;
+          if not found then raise exception 'Pending application not found'; end if;
+          if exists(select 1 from public.business_review_history where business_id=p_id) then raise exception 'Application already reviewed'; end if;
+          insert into public.business_review_history(business_id,reviewer_id,decision,reason,identity_checked,contact_checked,listing_checked) values(p_id,auth.uid(),p_decision,btrim(p_reason),coalesce(p_identity,false),coalesce(p_contact,false),coalesce(p_listing,false));
+          if p_decision='approved' and app.guest_months is not null then
+            if app.payment_status is distinct from 'unpaid' or app.guest_until is not null or not exists(select from private.guest_invites where used_by=p_id and months=app.guest_months and used_at is not null) then raise exception 'Invalid guest application';end if;
+            update public.businesses set approved=true,guest_until=((now() at time zone 'Europe/London')+make_interval(months=>app.guest_months)) at time zone 'Europe/London' where id=p_id;
+          elsif p_decision='approved' and app.founding_requested then
+            if app.owner_business or app.payment_status <> 'unpaid' or app.founding_slot is not null then raise exception 'Ineligible founding application'; end if;
+            v_area_key := case when app.business_type='online' then 'uk online'
+              else private.founding_town(app.location) end;
+            if length(v_area_key) not between 2 and 100 then raise exception 'Check the first town before approval'; end if;
+            perform pg_advisory_xact_lock(hashtextextended('founding:'||v_area_key,0));
+            select n into place_number from generate_series(1,50) n where not exists
+              (select 1 from public.founding_allocations a where a.area_key=v_area_key and a.slot=n) order by n limit 1;
+            if place_number is null then raise exception 'All 50 founding places allocated for this location'; end if;
+            update public.businesses set approved=true,founding_business=true,founding_area=v_area_key,
+              founding_slot=place_number,free_until=now()+interval '12 months' where id=p_id;
+          else
+            update public.businesses set approved=(p_decision='approved') where id=p_id;
+          end if;
+          end; $function$;
+          CREATE OR REPLACE FUNCTION private.queue_listing()
+           RETURNS trigger
+           LANGUAGE plpgsql
+           SECURITY DEFINER
+           SET search_path TO ''
+          AS $function$
+          declare k text; p text; areas text[];
+          begin
+           if new.business_type is null then return new;end if;
+           if new.business_type='online' then
+             if not new.founding_requested or new.owner_business or new.approved then return new;end if;
+             perform pg_advisory_xact_lock(hashtextextended('trade-queue-v1',0));
+             -- No town-specific trade quotas. Only the shared founding limit applies.
+             insert into private.trade_queue(bid,trade,towns,plan,blocked)
+               values(new.id,'UK Online',array[]::text[],'founding','checking');
+             perform private.fill_trade('UK Online');
+             return new;
+           end if;
+           k:=private.trade_key(new.category);areas:=private.trade_towns(new.business_type,new.location);
+           if coalesce(length(k),0)=0 or cardinality(areas)=0 then raise exception 'Trade and town required';end if;
+           p:=case when new.founding_requested then 'founding' else coalesce(nullif(current_setting('app.listing_plan',true),''),'paid') end;
+           perform pg_advisory_xact_lock(hashtextextended('trade-queue-v1',0));
+           insert into private.trade_queue(bid,trade,towns,plan,blocked) values(new.id,k,areas,p,'checking');
+           perform private.fill_trade(k);
+           if new.approved then raise exception 'Use the approval workflow for new local listings';end if;
+           if coalesce(current_setting('app.listing_plan',true),'')='' and exists(select from private.trade_queue where bid=new.id and blocked is not null) then raise exception 'Refresh registration to join the free waiting list';end if;
+           return new;
+          end$function$;
+          CREATE OR REPLACE FUNCTION private.check_trade_approval()
+           RETURNS trigger
+           LANGUAGE plpgsql
+           SECURITY DEFINER
+           SET search_path TO ''
+          AS $function$
+          declare k text;
+          begin
+           if new.guest_months is not null then
+             if new.guest_until is null or new.guest_until<=now() then raise exception 'Invalid guest expiry';end if;
+             if new.business_type='online' then return new;end if;
+           end if;
+           if new.business_type is null or (new.business_type='online' and new.owner_business) then return new; end if;
+           if new.business_type='online' and not new.founding_requested then
+             if new.payment_status is distinct from 'paid' then raise exception 'Awaiting payment';end if;
+             return new;
+           end if;
+           if new.guest_months is null and not new.founding_requested and not new.owner_business and new.payment_status<>'paid' then raise exception 'Awaiting payment';end if;
+           select trade into k from private.trade_queue where bid=new.id;
+           if k is null then raise exception 'Missing trade reservation';end if;
+           perform pg_advisory_xact_lock(hashtextextended('trade-queue-v1',0));
+           if exists(select from private.trade_queue where bid=new.id and blocked is not null) then raise exception 'Trade waiting list';end if;
+           return new;
+          end$function$;
+          CREATE OR REPLACE FUNCTION public.apply_listing(p_data jsonb, p_plan text)
+           RETURNS text
+           LANGUAGE sql
+           SET search_path TO ''
+          RETURN private.apply_listing(p_data, p_plan);
+          CREATE OR REPLACE FUNCTION public.issue_guest_invite(p_months integer)
+           RETURNS text
+           LANGUAGE sql
+           SET search_path TO ''
+          AS $function$select private.issue_guest_invite(p_months)$function$;
+          CREATE OR REPLACE FUNCTION public.review_business(p_id uuid, p_decision text, p_reason text, p_identity boolean, p_contact boolean, p_listing boolean)
+           RETURNS void
+           LANGUAGE sql
+           SET search_path TO ''
+          AS $function$ select private.review_business(p_id,p_decision,p_reason,p_identity,p_contact,p_listing); $function$;
+          CREATE TRIGGER check_trade_approval BEFORE UPDATE OF approved ON public.businesses FOR EACH ROW WHEN ((new.approved AND (NOT old.approved))) EXECUTE FUNCTION private.check_trade_approval();
+          CREATE TRIGGER queue_listing AFTER INSERT ON public.businesses FOR EACH ROW EXECUTE FUNCTION private.queue_listing();
+          CREATE POLICY "admin_read_own_membership" ON public.admin_memberships FOR SELECT TO authenticated USING ((( SELECT auth.uid() AS uid) = user_id));
+          CREATE POLICY "admin_read_review_history" ON public.business_review_history FOR SELECT TO authenticated USING ((EXISTS ( SELECT 1
+             FROM admin_memberships
+            WHERE (admin_memberships.user_id = ( SELECT auth.uid() AS uid)))));
+          CREATE POLICY "Read approved businesses" ON public.businesses FOR SELECT TO anon,authenticated USING ((approved AND (owner_business OR ((payment_status = 'paid'::text) AND (paid_until > now())) OR (founding_business AND (founding_slot IS NOT NULL) AND (free_until > now())) OR ((guest_months = ANY (ARRAY[3, 6])) AND (guest_until > now())))));
+          CREATE POLICY "admin_read_pending_businesses" ON public.businesses FOR SELECT TO authenticated USING (((approved IS FALSE) AND (EXISTS ( SELECT 1
+             FROM admin_memberships
+            WHERE (admin_memberships.user_id = ( SELECT auth.uid() AS uid))))));
+          REVOKE EXECUTE ON ALL FUNCTIONS IN SCHEMA public,private FROM PUBLIC;
+          GRANT EXECUTE ON FUNCTION public.apply_listing(jsonb,text),private.apply_listing(jsonb,text) TO anon,authenticated;
+          GRANT EXECUTE ON FUNCTION public.issue_guest_invite(integer),private.issue_guest_invite(integer),public.review_business(uuid,text,text,boolean,boolean,boolean),private.review_business(uuid,text,text,boolean,boolean,boolean) TO authenticated;
+          GRANT SELECT(id,business_name,website,category,location,description,image_url,approved,founding_business,business_type,map_latitude,map_longitude,public_phone,service_24_hours,photo_jpeg) ON public.businesses TO anon,authenticated;
+          GRANT SELECT ON public.admin_memberships,public.business_review_history TO authenticated;
+          INSERT INTO auth.users VALUES ('10000000-0000-4000-8000-000000000001'),('10000000-0000-4000-8000-000000000002');
+          INSERT INTO public.admin_memberships VALUES ('10000000-0000-4000-8000-000000000001');
+          CREATE FUNCTION qa.application(suffix integer, code text) RETURNS jsonb LANGUAGE sql AS $$
+           SELECT jsonb_build_object('id',('20000000-0000-4000-8000-'||lpad(suffix::text,12,'0'))::uuid,'business_name','Synthetic QA '||suffix,'website','https://example.org','category','Testing','description','Synthetic test only','email','qa@example.org','business_type','online','location','UK Online','invite',code)
+          $$;
+          CREATE FUNCTION qa.expect_error(stmt text, expected text) RETURNS void LANGUAGE plpgsql AS $$
+          BEGIN
+           BEGIN
+            EXECUTE stmt;
+           EXCEPTION WHEN OTHERS THEN
+            IF position(lower(expected) in lower(SQLERRM))=0 THEN RAISE EXCEPTION 'Expected %, got %',expected,SQLERRM; END IF;
+            RETURN;
+           END;
+           RAISE EXCEPTION 'Unexpected success: %',stmt;
+          END
+          $$;
+          CREATE FUNCTION qa.check(ok boolean, label text) RETURNS void LANGUAGE plpgsql AS $$
+          BEGIN
+           IF ok IS DISTINCT FROM true THEN RAISE EXCEPTION 'FAIL: %',label; END IF;
+           RAISE NOTICE 'PASS: %',label;
+          END
+          $$;
+          -- Non-admins cannot create complimentary invitations or approve applications.
+          SET ROLE anon;
+          SELECT qa.expect_error('SELECT public.issue_guest_invite(3)','permission denied');
+          SELECT qa.expect_error('SELECT digest FROM private.guest_invites','permission denied');
+          SELECT qa.expect_error('SELECT email FROM public.businesses','permission denied');
+          RESET ROLE;
+          SET ROLE authenticated;
+          SELECT set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000002',false);
+          SELECT qa.expect_error('SELECT public.issue_guest_invite(3)','Administrator required');
+          SELECT qa.expect_error('SELECT public.review_business(''20000000-0000-4000-8000-000000000001'',''approved'',''QA'',true,true,true)','Administrator access required');
+          SELECT qa.expect_error('SELECT digest FROM private.guest_invites','permission denied');
+          RESET ROLE;
+          
+          SET ROLE authenticated;
+          SELECT set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000001',false);
+          SELECT qa.expect_error('SELECT public.issue_guest_invite(12)','Invalid duration');
+          SELECT set_config('qa.invite3',public.issue_guest_invite(3),false);
+          SELECT set_config('qa.invite6',public.issue_guest_invite(6),false);
+          SELECT set_config('qa.expired',public.issue_guest_invite(3),false);
+          RESET ROLE;
+          UPDATE private.guest_invites SET expires_at=now()-interval '1 day' WHERE digest=sha256(convert_to(current_setting('qa.expired'),'UTF8'));
+          SELECT qa.check((SELECT count(*)=3 FROM private.guest_invites),'three hashed invitation records');
+          SELECT set_config('request.jwt.claim.sub','',false);
+          SET ROLE anon;
+          SELECT qa.expect_error('SELECT public.apply_listing(qa.application(9,''invalid-token''),''guest3'')','Invalid or expired invitation');
+          SELECT qa.expect_error('SELECT public.apply_listing(qa.application(9,current_setting(''qa.expired'')),''guest3'')','Invalid or expired invitation');
+          SELECT qa.expect_error('SELECT public.apply_listing(qa.application(9,current_setting(''qa.invite3'')),''guest6'')','Invalid or expired invitation');
+          SELECT qa.expect_error('SELECT public.apply_listing(qa.application(9,current_setting(''qa.invite3'')) - ''email'',''guest3'')','Check the application details');
+          SELECT qa.check(public.apply_listing(qa.application(1,current_setting('qa.invite3')),'guest3')='received','valid three-month invitation after failed submission');
+          SELECT qa.expect_error('SELECT public.apply_listing(qa.application(9,current_setting(''qa.invite3'')),''guest3'')','Invalid or expired invitation');
+          SELECT qa.check(public.apply_listing(qa.application(2,current_setting('qa.invite6')),'guest6')='received','valid six-month invitation');
+          SELECT qa.expect_error('SELECT public.apply_listing(qa.application(9,current_setting(''qa.invite6'')),''guest6'')','Invalid or expired invitation');
+          SELECT qa.check((SELECT count(id)=0 FROM public.businesses),'pending applications invisible to public');
+          SELECT qa.expect_error('UPDATE public.businesses SET approved=true','permission denied');
+          RESET ROLE;
+          SELECT qa.check((SELECT count(*)=2 FROM public.businesses WHERE NOT approved AND guest_until IS NULL AND NOT founding_requested AND payment_status='unpaid'),'no paid status or founding slots granted on submission');
+          SET ROLE authenticated;
+          SELECT set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000002',false);
+          SELECT qa.check((SELECT count(id)=0 FROM public.businesses),'non-admin cannot read pending applications');
+          SELECT qa.expect_error('UPDATE public.businesses SET approved=true','permission denied');
+          SELECT qa.expect_error('DELETE FROM public.businesses','permission denied');
+          RESET ROLE;
+          SET ROLE authenticated;
+          SELECT set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000001',false);
+          SELECT qa.check((SELECT count(id)=2 FROM public.businesses),'admin can see pending applications');
+          SELECT qa.expect_error('SELECT public.review_business(''20000000-0000-4000-8000-000000000001'',''approved'',''QA'',true,false,true)','Verification incomplete');
+          SELECT public.review_business('20000000-0000-4000-8000-000000000001','approved','QA',true,true,true);
+          SELECT public.review_business('20000000-0000-4000-8000-000000000002','approved','QA',true,true,true);
+          SELECT qa.expect_error('SELECT public.review_business(''20000000-0000-4000-8000-000000000001'',''approved'',''QA'',true,true,true)','Pending application not found');
+          RESET ROLE;
+          SELECT qa.check((SELECT count(*)=2 FROM public.businesses WHERE approved AND guest_until BETWEEN (((now() AT TIME ZONE 'Europe/London')+make_interval(months=>guest_months::integer)) AT TIME ZONE 'Europe/London')-interval '10 seconds' AND (((now() AT TIME ZONE 'Europe/London')+make_interval(months=>guest_months::integer)) AT TIME ZONE 'Europe/London')+interval '10 seconds' AND payment_status='unpaid' AND founding_slot IS NULL),'approved listings receive the correct calendar month duration without paid/founding status');
+          SELECT set_config('request.jwt.claim.sub','',false);
+          SET ROLE anon;
+          SELECT qa.check((SELECT count(id)=2 FROM public.businesses),'approved unexpired guest listings visible');
+          RESET ROLE;
+          UPDATE public.businesses SET guest_until=now()-interval '1 second' WHERE guest_months=3;
+          SET ROLE anon;
+          SELECT qa.check((SELECT count(id)=1 FROM public.businesses),'expired guest listing hidden automatically');
+          RESET ROLE;
+          -- Synthetic paid, founding, and owner listings exercise the very same visibility policy.
+          INSERT INTO public.businesses(id,business_name,website,category,location,business_type,approved,payment_status,paid_until)
+          VALUES ('30000000-0000-4000-8000-000000000001','Expired paid','https://example.org','QA','UK Online','online',true,'paid',now()-interval '1 day'),
+                 ('30000000-0000-4000-8000-000000000002','Current paid','https://example.org','QA','UK Online','online',true,'paid',now()+interval '1 day'),
+                 ('30000000-0000-4000-8000-000000000003','Missing expiry','https://example.org','QA','UK Online','online',true,'paid',NULL);
+          INSERT INTO public.businesses(id,business_name,website,category,location,business_type,approved,founding_business,founding_slot,founding_area,free_until)
+          VALUES ('30000000-0000-4000-8000-000000000004','Expired founding','https://example.org','QA','UK Online','online',true,true,1,'qa',now()-interval '1 day'),
+                 ('30000000-0000-4000-8000-000000000005','Current founding','https://example.org','QA','UK Online','online',true,true,2,'qa',now()+interval '1 day');
+          INSERT INTO public.businesses(id,business_name,website,category,location,business_type,approved,owner_business)
+          VALUES ('30000000-0000-4000-8000-000000000006','Owner','https://example.org','QA','UK Online','online',true,true);
+          SET ROLE anon;
+          SELECT qa.check((SELECT count(id)=4 FROM public.businesses),'only active guest, paid and founding listings plus approved owner visible');
+          SELECT qa.check((SELECT count(id)=0 FROM public.businesses WHERE business_name IN ('Expired paid','Missing expiry','Expired founding')),'expired and missing-expiry listings hidden');
+          RESET ROLE;
+          SELECT 'ISOLATED INVITATION AND VISIBILITY REGRESSION PASSED' AS result;
+          
+          SQL
