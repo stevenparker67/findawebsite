@@ -1,0 +1,39 @@
+# Staged advertising payment validator
+
+This is **not deployed** and is not a migration. It is a pure, fail-closed
+validation layer for the future live subscription webhook. No secrets, live
+catalogue IDs, real customer records or environment changes are included.
+
+Validated plan rules: monthly GBP 1.99, yearly GBP 14.99, and WELCOME99
+only on the first monthly checkout and its matching initial invoice.
+Both checkout and initial invoice must refer to the same subscription,
+invoice, price and amount. An unrelated renewal cannot create an association.
+
+Call the validator only after Stripe signature verification, using a
+server-owned, mode-specific allowlist of payment links, prices and the
+promotion-code ID. Retrieve all invoice payments server-side using the
+matching Stripe mode/account; only accept the intended single paid
+PaymentIntent of the exact GBP amount. Do not substitute an event's
+`invoice.paid` status for this evidence. A missing or incomplete payment
+list is rejected, not treated as success. When Stripe or storage is temporarily
+unavailable, retry processing; do not silently acknowledge lost valid events.
+
+Run `node --test supabase/billing-stage/normalize.test.mjs` from the repository
+root. Tests use synthetic IDs and isolated payloads. A genuine sandbox monthly
+checkout, matching paid initial invoice and its retrieved invoice payment, plus
+a separate genuine recurring invoice with its Stripe payment, were checked
+against the validator on 19 December 2026; neither changed production data.
+
+Before integration:
+- confirm the actual live catalogue, promotion eligibility/one-redemption
+  policy and signing configuration from Stripe (not deploy-time guesses);
+- write authenticated/server-owned event ingestion and atomic durable
+  deduplication of event, session, invoice and subscription-to-business links;
+- verify approval and listing ownership, reject competing links, preserve
+  already-paid periods on cancellation/failure, evaluate each paid window
+  independently and ensure expiry hides listings; guard against stale events;
+- backtest the assembled integration against real sandbox checkout and
+  accelerated subsequent renewal, expiry, cancellation and failed-payment
+  delivery; audit public access and the existing production data;
+- only then review production migration/deployment, rollback and payment
+  re-enablement. No payment re-enablement is implied by this branch.
