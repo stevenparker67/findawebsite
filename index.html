@@ -100,6 +100,7 @@ footer {
     <input id="keyword" aria-label="What are you looking for?" placeholder="What are you looking for?">
     <input id="location" aria-label="Town or location (optional)" placeholder="Location (optional)">
     <button type="button" id="use-location" style="background:white;color:#183047;border:1px solid #ccd5df;">Show distance from my location</button>
+    <button type="button" id="clear-location" hidden style="background:white;color:#183047;border:1px solid #ccd5df;">Clear my location</button>
     <p id="distance-status" role="status"></p>
 <label for="nearby-radius" style="display:block;text-align:left;">Distance to public premises</label><select id="nearby-radius" disabled style="width:100%;padding:12px;"><option value="">Any distance</option><option value="0.5">Within half a mile</option><option value="1">Within 1 mile</option><option value="5">Within 5 miles</option><option value="10">Within 10 miles</option><option value="25">Within 25 miles</option><option value="50">Within 50 miles</option></select><p style="font-size:13px;">Distances are approximate straight-line distances, not journey lengths. With your location, public premises appear nearest first. Mobile services match listed towns and supported regions. Try a town and county for shared names, e.g. Ashford, Kent. Coverage is incomplete; online businesses remain nationwide.</p>
     <label style="display:block;text-align:left;"><input id="only-24" type="checkbox" style="width:auto;"> 24-hour services only</label>
@@ -496,16 +497,46 @@ function milesBetween(fromLat,fromLon,lat,lon){
   return 3958.8*2*Math.asin(Math.sqrt(Math.min(1,a)));
 }
 function distanceMiles(lat,lon){return milesBetween(visitorPosition.latitude,visitorPosition.longitude,lat,lon)}
+let directoryLocationVersion=0;
+const clearLocationButton=document.getElementById("clear-location");
+const locationStatus=document.getElementById("distance-status");
+function clearDirectoryLocation(message=""){
+  // Invalidate pending permission callbacks as well as clearing the coordinates.
+  ++directoryLocationVersion;
+  visitorPosition=null;
+  const radius=document.getElementById("nearby-radius");
+  radius.value="";radius.disabled=true;
+  clearLocationButton.hidden=true;
+  locationStatus.textContent=message;
+}
+clearLocationButton.addEventListener("click",()=>{
+  clearDirectoryLocation("Location cleared. You can search by town instead.");
+  searchBusinesses(savedOnly);
+});
 document.getElementById("use-location").addEventListener("click", () => {
-  const status = document.getElementById("distance-status");
-  if (!navigator.geolocation) { status.textContent = "Location unavailable on this device."; return; }
-  status.textContent = "Requesting your location…";
+  if (!navigator.geolocation) {
+    clearDirectoryLocation("Location unavailable on this device.");
+    searchBusinesses(savedOnly);return;
+  }
+  const version=++directoryLocationVersion;
+  clearLocationButton.hidden=false;
+  locationStatus.textContent = "Requesting your location…";
+  const denied=()=>{
+    if(version!==directoryLocationVersion)return;
+    clearDirectoryLocation("Location unavailable. You can still search by town.");
+    searchBusinesses(savedOnly);
+  };
   navigator.geolocation.getCurrentPosition(position => {
-    visitorPosition = position.coords;
+    if(version!==directoryLocationVersion)return;
+    const {latitude,longitude}=position.coords;
+    if(!Number.isFinite(latitude)||!Number.isFinite(longitude)||Math.abs(latitude)>90||Math.abs(longitude)>180){denied();return}
+    // Keep only the two coordinates in this page's memory, never browser storage.
+    visitorPosition = {latitude,longitude};
     document.getElementById("nearby-radius").disabled = false;
-    status.textContent = "Showing approximate straight-line distances to public premises.";
-    searchBusinesses();
-  }, () => { visitorPosition=null;const radius=document.getElementById("nearby-radius");radius.value="";radius.disabled=true;status.textContent = "Location unavailable. You can still search by town.";searchBusinesses(); }, {timeout:10000,maximumAge:60000});
+    clearLocationButton.hidden=false;
+    locationStatus.textContent = "Showing approximate straight-line distances to public premises.";
+    searchBusinesses(savedOnly);
+  }, denied, {timeout:10000,maximumAge:60000});
 });
 document.getElementById("nearby-radius").addEventListener("change", searchBusinesses);
 document.getElementById("only-24").addEventListener("change", searchBusinesses);
@@ -998,7 +1029,7 @@ for (const id of ["keyword", "location"]) {
 
 document.getElementById("result-count").textContent = "Choose a category or search to discover businesses.";
 document.getElementById("search-directory").addEventListener("click", () => { searchBusinesses() });
-document.getElementById("reset-directory").addEventListener("click", () => { document.getElementById('keyword').value='';document.getElementById('location').value='';selectCategory('');document.getElementById('only-24').checked=false;document.getElementById('nearby-radius').value='';searchBusinesses(); });
+document.getElementById("reset-directory").addEventListener("click", () => { document.getElementById('keyword').value='';document.getElementById('location').value='';selectCategory('');document.getElementById('only-24').checked=false;clearDirectoryLocation();searchBusinesses(); });
 </script>
 <footer style="background:#102c42;color:white;text-align:center;padding:25px;">
   <p><a href="beta.html" style="color:#6ee7b7;">Help test Find UK Business before our 2027 launch</a></p>
@@ -1012,5 +1043,6 @@ document.getElementById("reset-directory").addEventListener("click", () => { doc
 </footer>
 </body>
 </html>
+
 
 

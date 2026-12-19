@@ -1,0 +1,24 @@
+name: Verify location privacy controls
+on:
+  push:
+    branches: [stage-launch-batch]
+    paths: ['tests/location-privacy-browser.py','.github/workflows/privacy-location.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  location:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            /index.html
+            /service-areas.js
+            /tests/location-privacy-browser.py
+          sparse-checkout-cone-mode: false
+      - run: python3 -m pip install playwright==1.56.0
+      - name: Test location permission, reset and clearing in isolated browser
+        run: python3 tests/location-privacy-browser.py
