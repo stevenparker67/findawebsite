@@ -244,11 +244,28 @@ window.addEventListener("pageshow", updateArea);
 form.addEventListener("reset", () => setTimeout(updateArea, 0));
 updateArea();
 
+// Keep an uncertain submission in this page only. Never regenerate the ID
+// after a network failure, and never silently change the contents on a retry.
+let pendingApplication=null;
+let activeControls=[];
+let sending=false;
+const submitButton=form.querySelector('[type=submit]');
+const originalAction=submitButton.textContent;
+window.addEventListener('beforeunload',event=>{
+ if(!pendingApplication)return;
+ event.preventDefault();
+ event.returnValue='';
+});
+function finishApplication(){
+ pendingApplication=null;
+ activeControls.forEach(el=>el.disabled=false);
+ activeControls=[];
+ submitButton.textContent=originalAction;
+}
 form.addEventListener("submit", async function(event) {
   event.preventDefault();
-
-  const button = form.querySelector('[type=submit]');
-  if (button.disabled) return;
+  if(sending)return;
+  if(pendingApplication){await sendApplication();return;}
   validateTown();
   if(!area.reportValidity()) return;
   if(window.location.hash!==inviteHash || (inviteHash.startsWith('#guest') && !guest))return;
@@ -298,55 +315,65 @@ form.addEventListener("submit", async function(event) {
   };
 
   if (photo.data) business.photo_jpeg = photo.data;
-  const activeControls = [...form.querySelectorAll("input, select, textarea, button")].filter(el => !el.disabled);
-  activeControls.forEach(el => el.disabled = true);
-  message.textContent = "Saving your registration...";
-
-  try {
-    const response = await fetch(
-      databaseUrl + "/rest/v1/rpc/apply_listing",
-      {
-        method: "POST",
-        headers: {
-          "apikey": databaseKey,
-          "Content-Type": "application/json",
-          "Accept": "application/json"
-        },
-        body: JSON.stringify({p_data:business,p_plan:plan})
-      }
-    );
-
-    if (!response.ok) {
-      if(guest && response.status===400 && (await response.clone().json().catch(()=>({}))).message==='Invalid or expired invitation'){
-        message.textContent='This invitation is invalid, expired or already used. Check with the person who invited you.';
-        return;
-      }
-      if (photo.data && response.status===400) {
-        const detail=await response.json().catch(()=>({}));
-        message.textContent = /JPEG|photo|frame/i.test(detail?.message || '') ?
-          "The server couldn’t accept this photo. Try a cropped screenshot or remove the photo and submit again." :
-          "Registration wasn’t saved. Check your listing details and try again.";
-        return;
-      }
-      throw new Error("Registration failed");
-    }
-const state=await response.json();
-if(state==='waiting'){
-  form.reset();
-  message.textContent='You’re on the free waiting list. No payment has been taken. We’ll contact you if a place becomes available. Please don’t apply again.';
-  message.scrollIntoView({block:'center'});
-  return;
-}
-if(state!=='received') throw Error('Unknown registration result');
-message.textContent = guest?'Your application for '+guest[1]+' months free is awaiting approval.':"Your Founding Business application has been received and is awaiting approval.";
-form.reset();
-message.scrollIntoView({block:'center'});
-  } catch (error) {
-    message.textContent = "Unable to save registration. Please try again.";
-  } finally {
-    activeControls.forEach(el => el.disabled = false);
-  }
+  activeControls=[...form.querySelectorAll("input, select, textarea, button")].filter(el=>!el.disabled);
+  activeControls.forEach(el=>el.disabled=true);
+  pendingApplication={body:JSON.stringify({p_data:business,p_plan:plan}),photoIncluded:!!photo.data};
+  await sendApplication();
 });
+
+async function sendApplication(){
+  if(!pendingApplication||sending)return;
+  sending=true;
+  submitButton.disabled=true;
+  message.textContent="Saving your registration…";
+  const controller=new AbortController();
+  const timer=setTimeout(()=>controller.abort(),45000);
+  try {
+    const response=await fetch(databaseUrl+"/rest/v1/rpc/apply_listing",{
+      method:"POST",
+      headers:{"apikey":databaseKey,"Content-Type":"application/json","Accept":"application/json"},
+      body:pendingApplication.body,signal:controller.signal
+    });
+    if(!response.ok){
+      const detail=await response.json().catch(()=>({}));
+      // A database validation rejection is definitive. Treat a proxy error,
+      // timeout, conflict or unfamiliar response as an uncertain outcome.
+      const validationRejection=response.status===400 &&
+        typeof detail.code==='string' &&
+        /^(P0001|22[A-Z0-9]{3}|23[A-Z0-9]{3})$/.test(detail.code) &&
+        detail.message!=='Application retry does not match original request';
+      if(!validationRejection)throw Error('Unconfirmed submission');
+      const hadPhoto=pendingApplication.photoIncluded;
+      finishApplication();
+      if(guest && detail.message==='Invalid or expired invitation'){
+        message.textContent='This invitation is invalid, expired or already used. Check with the person who invited you.';
+      }else if(hadPhoto && /JPEG|photo|frame/i.test(detail.message||'')){
+        message.textContent='The server couldn’t accept this photo. Try a cropped screenshot or remove the photo and submit again.';
+      }else{
+        message.textContent='Registration wasn’t saved. Check your listing details and try again.';
+      }
+      return;
+    }
+    const state=await response.json();
+    if(state!=='received'&&state!=='waiting')throw Error('Unknown registration result');
+    finishApplication();
+    form.reset();
+    message.textContent=state==='waiting'?
+      'You’re on the free waiting list. No payment has been taken. We’ll contact you if a place becomes available. Please don’t apply again.':
+      guest?'Your application for '+guest[1]+' months free is awaiting approval.':
+        'Your Founding Business application has been received and is awaiting approval.';
+    message.scrollIntoView({block:'center'});
+  }catch(error){
+    submitButton.textContent='Retry same application';
+    message.textContent='We couldn’t confirm whether your application was saved. Retry the same application using the button above. If you leave this page, please contact us before applying again.';
+    message.scrollIntoView({block:'center'});
+  }finally{
+    clearTimeout(timer);
+    sending=false;
+    submitButton.disabled=false;
+  }
+}
+
 </script>
 <footer style="background:#102c42;color:white;text-align:center;padding:25px;">
   <p>Contact us</p>
@@ -354,6 +381,7 @@ message.scrollIntoView({block:'center'});
 <p><a href="privacy.html" style="color:#6ee7b7;">Privacy Policy</a></p><p><a href="terms.html" style="color:#6ee7b7;">Terms and Conditions</a></p></footer>
 </body>
 </html>
+
 
 
 

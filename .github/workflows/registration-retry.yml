@@ -1,0 +1,59 @@
+name: Verify safe application retries
+on:
+  push:
+    branches: [stage-launch-batch]
+    paths: ['staging/registration-retry.sql','staging/registration-retry.test.sql','tests/registration-retry-browser.py','.github/workflows/registration-retry.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  retry:
+    runs-on: ubuntu-latest
+    timeout-minutes: 7
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: fixture
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            /register.html
+            /listing-photo.js
+            /service-areas.js
+            /staging/registration-retry.sql
+            /staging/registration-retry.test.sql
+            /tests/registration-retry-browser.py
+          sparse-checkout-cone-mode: false
+      - name: Test receipt replay and permissions on disposable PostgreSQL
+        env:
+          PG_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          docker cp staging/registration-retry.sql "$PG_CONTAINER:/tmp/registration-retry.sql"
+          docker cp staging/registration-retry.test.sql "$PG_CONTAINER:/tmp/registration-retry.test.sql"
+          docker exec "$PG_CONTAINER" psql -U postgres -v ON_ERROR_STOP=1 -f /tmp/registration-retry.test.sql
+      - name: Check two simultaneous identical submissions
+        env:
+          PG_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          set -euo pipefail
+          call="select public.apply_listing(public.fixture_application('10000000-0000-4000-8000-000000000007'),'founding');"
+          docker exec "$PG_CONTAINER" psql -U postgres -v ON_ERROR_STOP=1 -Atc "begin; set role anon; $call select pg_sleep(3); commit;" > /tmp/first-receipt &
+          first=$!
+          sleep 1
+          docker exec "$PG_CONTAINER" psql -U postgres -v ON_ERROR_STOP=1 -Atc "set role anon; $call" > /tmp/second-receipt
+          wait "$first"
+          grep -qx received /tmp/first-receipt
+          grep -qx received /tmp/second-receipt
+          count=$(docker exec "$PG_CONTAINER" psql -U postgres -Atc "select count(*) from private.application_receipts where business_id='10000000-0000-4000-8000-000000000007' and state='received';")
+          test "$count" = "1"
+      - run: python3 -m pip install playwright==1.56.0
+      - name: Test uncertain responses and identical browser retry
+        run: python3 tests/registration-retry-browser.py
