@@ -1,0 +1,191 @@
+name: Check isolated sandbox period ledger
+on:
+  workflow_dispatch:
+  push:
+    branches: [check-isolated-guest-database, main]
+    paths: ['.github/workflows/sandbox-ledger-check.yml']
+permissions:
+  contents: read
+jobs:
+  isolated-ledger:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: test-only-password
+          POSTGRES_DB: ledger_qa
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d ledger_qa"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    steps:
+      - name: Exercise paid period state on disposable PostgreSQL
+        env:
+          PGPASSWORD: test-only-password
+        run: |
+          psql -h 127.0.0.1 -U postgres -d ledger_qa -v ON_ERROR_STOP=1 <<'SQL'
+          \set ON_ERROR_STOP on
+          -- Isolated fixture for the sandbox period ledger as inspected 2026-12-19.
+          -- Uses synthetic Stripe identifiers, dates, businesses and roles only.
+          CREATE ROLE anon NOLOGIN;
+          CREATE ROLE authenticated NOLOGIN;
+          CREATE ROLE service_role NOLOGIN;
+          CREATE SCHEMA private;
+          CREATE TABLE public.businesses(id uuid PRIMARY KEY,approved boolean NOT NULL DEFAULT false,owner_business boolean NOT NULL DEFAULT false,founding_requested boolean NOT NULL DEFAULT false,founding_business boolean NOT NULL DEFAULT false);
+          CREATE TABLE private.sandbox_period_inputs (
+            event_id text NOT NULL,
+            kind text NOT NULL,
+            subscription_id text NOT NULL,
+            invoice_id text NOT NULL,
+            business_id uuid,
+            session_id text,
+            price_id text NOT NULL,
+            amount integer NOT NULL,
+            starts_at timestamp with time zone,
+            ends_at timestamp with time zone,
+            CONSTRAINT sandbox_period_inputs_check CHECK ((((price_id = 'price_QA_monthly'::text) AND ((amount = 199) OR ((kind <> 'renewal'::text) AND (amount = 99)))) OR ((price_id = 'price_QA_yearly'::text) AND (amount = 1499)))),
+            CONSTRAINT sandbox_period_inputs_check1 CHECK (
+          CASE
+              WHEN (kind = 'checkout'::text) THEN ((business_id IS NOT NULL) AND (session_id IS NOT NULL) AND (session_id ~~ 'cs_test_%'::text) AND (ends_at IS NULL))
+              ELSE ((business_id IS NULL) AND (session_id IS NULL) AND (starts_at IS NOT NULL) AND (ends_at IS NOT NULL) AND (ends_at > starts_at))
+          END),
+            CONSTRAINT sandbox_period_inputs_invoice_id_check CHECK ((invoice_id ~~ 'in_%'::text)),
+            CONSTRAINT sandbox_period_inputs_kind_check CHECK ((kind = ANY (ARRAY['checkout'::text, 'initial'::text, 'renewal'::text]))),
+            CONSTRAINT sandbox_period_inputs_pkey PRIMARY KEY (event_id),
+            CONSTRAINT sandbox_period_inputs_subscription_id_check CHECK ((subscription_id ~~ 'sub_%'::text))
+          );
+          ALTER TABLE private.sandbox_period_inputs ENABLE ROW LEVEL SECURITY;
+          CREATE TABLE private.sandbox_period_conflicts (
+            event_id text NOT NULL,
+            subscription_id text NOT NULL,
+            invoice_id text NOT NULL,
+            received_at timestamp with time zone DEFAULT now() NOT NULL,
+            CONSTRAINT sandbox_period_conflicts_pkey PRIMARY KEY (event_id)
+          );
+          ALTER TABLE private.sandbox_period_conflicts ENABLE ROW LEVEL SECURITY;
+          CREATE UNIQUE INDEX sandbox_checkout_invoice_once ON private.sandbox_period_inputs USING btree (invoice_id) WHERE (kind = 'checkout'::text);
+          CREATE UNIQUE INDEX sandbox_checkout_session_once ON private.sandbox_period_inputs USING btree (session_id) WHERE (kind = 'checkout'::text);
+          CREATE UNIQUE INDEX sandbox_intro_per_listing ON private.sandbox_period_inputs USING btree (business_id) WHERE ((kind = 'checkout'::text) AND (amount = 99));
+          CREATE UNIQUE INDEX sandbox_invoice_once ON private.sandbox_period_inputs USING btree (invoice_id) WHERE (kind <> 'checkout'::text);
+          CREATE UNIQUE INDEX sandbox_session_once ON private.sandbox_period_inputs USING btree (subscription_id) WHERE (kind = 'checkout'::text);
+          CREATE OR REPLACE FUNCTION private.sandbox_listing_state_at(p_at timestamp with time zone)
+           RETURNS TABLE(business_id uuid, payment_status text, paid_until timestamp with time zone, paid_listing_visible boolean)
+           LANGUAGE sql
+           STABLE STRICT
+           SET search_path TO ''
+          AS $function$
+          with matched as (
+           select c.business_id,c.subscription_id,c.price_id,i.starts_at,i.ends_at
+           from private.sandbox_period_inputs c
+           join private.sandbox_period_inputs i using(subscription_id,invoice_id,price_id,amount)
+           where c.kind='checkout' and i.kind='initial'
+          ), periods as (
+           select business_id,starts_at,ends_at from matched
+           union all
+           select m.business_id,r.starts_at,r.ends_at
+           from matched m join private.sandbox_period_inputs r using(subscription_id,price_id)
+           where r.kind='renewal' and r.starts_at>=m.ends_at
+          ), dates as (
+           select business_id,max(ends_at) filter(where starts_at<=p_at) as until_at
+           from periods group by business_id
+          )
+          select b.id,case when d.until_at>p_at then 'paid' else 'unpaid' end,
+           d.until_at, b.approved and coalesce(d.until_at>p_at,false)
+          from dates d join public.businesses b on b.id=d.business_id
+          where not b.owner_business and not b.founding_requested and not b.founding_business
+          $function$;
+          CREATE OR REPLACE FUNCTION public.record_sandbox_period(p_row jsonb)
+           RETURNS void
+           LANGUAGE plpgsql
+           SECURITY DEFINER
+           SET search_path TO ''
+          AS $function$
+          declare x private.sandbox_period_inputs;
+          begin
+           x:=jsonb_populate_record(null::private.sandbox_period_inputs,p_row);
+           insert into private.sandbox_period_inputs select x.* on conflict do nothing;
+           if not found and not exists(
+           select from private.sandbox_period_inputs a where a.subscription_id=x.subscription_id and a.kind=x.kind and a.invoice_id=x.invoice_id and a.price_id=x.price_id and a.amount=x.amount and a.business_id is not distinct from x.business_id and a.session_id is not distinct from x.session_id and a.starts_at is not distinct from x.starts_at and a.ends_at is not distinct from x.ends_at
+           ) then
+           insert into private.sandbox_period_conflicts(event_id,subscription_id,invoice_id) values(x.event_id,x.subscription_id,x.invoice_id) on conflict do nothing;
+           end if;
+          end $function$;
+          REVOKE EXECUTE ON FUNCTION public.record_sandbox_period(jsonb),private.sandbox_listing_state_at(timestamptz) FROM PUBLIC;
+          GRANT EXECUTE ON FUNCTION public.record_sandbox_period(jsonb) TO service_role;
+          GRANT USAGE ON SCHEMA private TO anon,authenticated;
+          CREATE SCHEMA qa;
+          GRANT USAGE ON SCHEMA qa TO anon,authenticated,service_role;
+          CREATE FUNCTION qa.check(ok boolean, label text) RETURNS void LANGUAGE plpgsql AS $$ BEGIN IF ok IS DISTINCT FROM true THEN RAISE EXCEPTION 'FAIL: %',label;END IF;RAISE NOTICE 'PASS: %',label;END $$;
+          CREATE FUNCTION qa.expect_error(stmt text,expected text) RETURNS void LANGUAGE plpgsql AS $$ BEGIN BEGIN EXECUTE stmt; EXCEPTION WHEN OTHERS THEN IF position(lower(expected) in lower(SQLERRM))=0 THEN RAISE EXCEPTION 'Expected %, got %',expected,SQLERRM;END IF;RETURN;END;RAISE EXCEPTION 'Unexpected success';END $$;
+          CREATE FUNCTION qa.checkout(evt text,sub text,inv text,bid integer,amount integer,annual boolean DEFAULT false) RETURNS jsonb LANGUAGE sql AS $$ SELECT jsonb_build_object('event_id',evt,'kind','checkout','subscription_id',sub,'invoice_id',inv,'business_id',('50000000-0000-4000-8000-'||lpad(bid::text,12,'0'))::uuid,'session_id','cs_test_'||sub,'price_id',CASE WHEN annual THEN 'price_QA_yearly' ELSE 'price_QA_monthly' END,'amount',amount) $$;
+          CREATE FUNCTION qa.period(evt text,kind text,sub text,inv text,amount integer,first_day text,last_day text,annual boolean DEFAULT false) RETURNS jsonb LANGUAGE sql AS $$ SELECT jsonb_build_object('event_id',evt,'kind',kind,'subscription_id',sub,'invoice_id',inv,'price_id',CASE WHEN annual THEN 'price_QA_yearly' ELSE 'price_QA_monthly' END,'amount',amount,'starts_at',first_day,'ends_at',last_day) $$;
+          INSERT INTO public.businesses(id,approved,owner_business,founding_requested,founding_business) VALUES
+          ('50000000-0000-4000-8000-000000000001',true,false,false,false),
+          ('50000000-0000-4000-8000-000000000002',false,false,false,false),
+          ('50000000-0000-4000-8000-000000000003',true,false,false,false),
+          ('50000000-0000-4000-8000-000000000004',true,true,false,false),
+          ('50000000-0000-4000-8000-000000000005',true,false,true,true),
+          ('50000000-0000-4000-8000-000000000006',true,false,false,false);
+          SET ROLE anon;
+          SELECT qa.expect_error('SELECT public.record_sandbox_period(''{}''::jsonb)','permission denied');
+          SELECT qa.expect_error('SELECT * FROM private.sandbox_period_inputs','permission denied');
+          RESET ROLE;
+          SET ROLE authenticated;
+          SELECT qa.expect_error('SELECT public.record_sandbox_period(''{}''::jsonb)','permission denied');
+          RESET ROLE;
+          -- Invoice before checkout: not visible until correlated.
+          SET ROLE service_role;
+          SELECT public.record_sandbox_period(qa.period('evt_initial','initial','sub_a','in_a',99,'2027-01-01T00:00:00Z','2027-02-01T00:00:00Z'));
+          RESET ROLE;
+          SELECT qa.check((SELECT count(*)=0 FROM private.sandbox_listing_state_at('2027-01-10T00:00:00Z')),'invoice alone cannot make listing visible');
+          SET ROLE service_role;
+          SELECT public.record_sandbox_period(qa.checkout('evt_checkout','sub_a','in_a',1,99));
+          SELECT public.record_sandbox_period(qa.checkout('evt_checkout','sub_a','in_a',1,99));
+          SELECT public.record_sandbox_period(qa.checkout('evt_checkout_repeat','sub_a','in_a',1,99));
+          SELECT public.record_sandbox_period(qa.period('evt_initial_repeat','initial','sub_a','in_a',99,'2027-01-01T00:00:00Z','2027-02-01T00:00:00Z'));
+          RESET ROLE;
+          SELECT qa.check((SELECT count(*)=2 FROM private.sandbox_period_inputs),'duplicate checkout and invoice are idempotent');
+          SELECT qa.check((SELECT count(*)=0 FROM private.sandbox_period_conflicts),'identical duplicate events are not conflicts');
+          SELECT qa.check((SELECT paid_listing_visible AND paid_until='2027-02-01T00:00:00Z'::timestamptz FROM private.sandbox_listing_state_at('2027-01-15T00:00:00Z')),'matching 99p checkout and invoice grant only the paid month');
+          SELECT qa.check((SELECT NOT paid_listing_visible FROM private.sandbox_listing_state_at('2027-02-01T00:00:00Z')),'exact period end hides listing without another payment');
+          -- A second 99p attempt for the same listing is blocked by the unique index.
+          SET ROLE service_role;
+          SELECT public.record_sandbox_period(qa.checkout('evt_second_intro','sub_b','in_b',1,99));
+          SELECT public.record_sandbox_period(qa.period('evt_second_intro_invoice','initial','sub_b','in_b',99,'2027-03-01T00:00:00Z','2027-04-01T00:00:00Z'));
+          SELECT qa.expect_error('SELECT public.record_sandbox_period(qa.period(''evt_discount_renewal'',''renewal'',''sub_a'',''in_renew_bad'',99,''2027-02-01T00:00:00Z'',''2027-03-01T00:00:00Z''))','check constraint');
+          RESET ROLE;
+          SELECT qa.check((SELECT count(*)=1 FROM private.sandbox_period_conflicts WHERE event_id='evt_second_intro'),'second discounted checkout for the same listing is logged and blocked');
+          SELECT qa.check((SELECT NOT paid_listing_visible FROM private.sandbox_listing_state_at('2027-03-10T00:00:00Z')),'unmatched repeat introductory invoice provides no access');
+          SET ROLE service_role;
+          SELECT public.record_sandbox_period(qa.period('evt_renewal','renewal','sub_a','in_renew',199,'2027-02-01T00:00:00Z','2027-03-01T00:00:00Z'));
+          SELECT public.record_sandbox_period(qa.period('evt_conflicting_renewal','renewal','sub_a','in_renew',199,'2027-02-01T00:00:00Z','2027-04-01T00:00:00Z'));
+          RESET ROLE;
+          SELECT qa.check((SELECT paid_until='2027-02-01T00:00:00Z'::timestamptz FROM private.sandbox_listing_state_at('2027-01-15T00:00:00Z')),'future renewal does not extend the current effective period prematurely');
+          SELECT qa.check((SELECT paid_listing_visible AND paid_until='2027-03-01T00:00:00Z'::timestamptz FROM private.sandbox_listing_state_at('2027-02-10T00:00:00Z')),'verified full-price renewal extends listing through paid period');
+          SELECT qa.check((SELECT NOT paid_listing_visible FROM private.sandbox_listing_state_at('2027-03-01T00:00:00Z')),'cancelled or failed renewal with no subsequent paid period expires at paid end');
+          SELECT qa.check((SELECT count(*)=1 FROM private.sandbox_period_conflicts WHERE event_id='evt_conflicting_renewal'),'changed replay is logged and cannot extend paid access');
+          -- Paid non-approved listing, owner and founding accounts remain protected.
+          SET ROLE service_role;
+          SELECT public.record_sandbox_period(qa.checkout('evt_c','sub_c','in_c',2,199));
+          SELECT public.record_sandbox_period(qa.period('evt_ci','initial','sub_c','in_c',199,'2027-01-01T00:00:00Z','2027-02-01T00:00:00Z'));
+          SELECT public.record_sandbox_period(qa.checkout('evt_d','sub_d','in_d',3,1499,true));
+          SELECT public.record_sandbox_period(qa.period('evt_di','initial','sub_d','in_d',1499,'2027-01-01T00:00:00Z','2028-01-01T00:00:00Z',true));
+          SELECT public.record_sandbox_period(qa.checkout('evt_e','sub_e','in_e',4,199));
+          SELECT public.record_sandbox_period(qa.period('evt_ei','initial','sub_e','in_e',199,'2027-01-01T00:00:00Z','2027-02-01T00:00:00Z'));
+          SELECT public.record_sandbox_period(qa.checkout('evt_f','sub_f','in_f',5,199));
+          SELECT public.record_sandbox_period(qa.period('evt_fi','initial','sub_f','in_f',199,'2027-01-01T00:00:00Z','2027-02-01T00:00:00Z'));
+          SELECT public.record_sandbox_period(qa.checkout('evt_g','sub_g','in_g',6,199));
+          SELECT public.record_sandbox_period(qa.period('evt_gi','initial','sub_g','in_g',99,'2027-01-01T00:00:00Z','2027-02-01T00:00:00Z'));
+          RESET ROLE;
+          SELECT qa.check((SELECT NOT paid_listing_visible FROM private.sandbox_listing_state_at('2027-01-10T00:00:00Z') WHERE business_id='50000000-0000-4000-8000-000000000002'),'payment does not bypass approval');
+          SELECT qa.check((SELECT paid_listing_visible AND paid_until='2028-01-01T00:00:00Z'::timestamptz FROM private.sandbox_listing_state_at('2027-12-31T00:00:00Z') WHERE business_id='50000000-0000-4000-8000-000000000003'),'annual payment remains valid for the verified year');
+          SELECT qa.check((SELECT NOT paid_listing_visible FROM private.sandbox_listing_state_at('2028-01-01T00:00:00Z') WHERE business_id='50000000-0000-4000-8000-000000000003'),'annual expiry enforced');
+          SELECT qa.check((SELECT count(*)=0 FROM private.sandbox_listing_state_at('2027-01-10T00:00:00Z') WHERE business_id IN ('50000000-0000-4000-8000-000000000004','50000000-0000-4000-8000-000000000005','50000000-0000-4000-8000-000000000006')),'owner, founding and mismatched invoice amount excluded from paid state');
+          SELECT 'SANDBOX PERIOD LEDGER REGRESSION PASSED' AS result;
+          
+          SQL
