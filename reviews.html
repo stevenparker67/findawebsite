@@ -280,27 +280,39 @@ function renderListings(rows){
   box.append(button);
   const panel=document.createElement('details'),summary=document.createElement('summary');
   summary.textContent='Private listing report';summary.style.cssText='cursor:pointer;padding:14px 0;font-weight:bold';
-  const help=document.createElement('p'),create=document.createElement('button'),revoke=document.createElement('button'),output=document.createElement('textarea'),status=document.createElement('p');
-  help.textContent='Verify the owner before sharing. Anyone with the code can view only this listing’s activity totals for seven days. Creating a code replaces the previous one. No email is sent.';
-  create.textContent='Create 7-day code';revoke.textContent='Revoke code';
+  const help=document.createElement('p'),create=document.createElement('button'),revoke=document.createElement('button'),output=document.createElement('textarea'),status=document.createElement('p'),copy=document.createElement('button');
+  help.textContent='Verify the owner before sharing. Anyone with the private link or code can view only this listing’s activity totals for seven days. Creating a link replaces the previous one. No email is sent.';
+  create.textContent='Create 7-day link';revoke.textContent='Revoke access';copy.textContent='Copy private message';copy.hidden=true;copy.type='button';
   output.readOnly=true;output.hidden=true;output.rows=9;output.setAttribute('aria-label','Private report instructions');output.style.width='100%';
   status.setAttribute('role','status');
   async function changeAccess(remove){
-   if(!confirm((remove?'Revoke the report code for ':'Replace any previous report code for ')+row.business_name+'?'))return;
-   const v=version;create.disabled=revoke.disabled=true;output.value='';output.hidden=true;status.textContent='Updating…';
+   if(!confirm((remove?'Revoke report access for ':'Replace any previous report link or code for ')+row.business_name+'?'))return;
+   const v=version;create.disabled=revoke.disabled=true;output.value='';output.hidden=true;copy.hidden=true;status.textContent='Updating…';
    try{
     const access=await api('/rest/v1/rpc/issue_listing_report',{p_bid:row.id,p_revoke:remove});
     if(v!==version||!box.isConnected)return;
     if(remove){status.textContent='Report access revoked.';return}
     if(!/^[a-f0-9]{64}$/.test(access.code))throw Error();
-    output.value='Your Find UK Business listing activity\n\nOpen '+new URL('report.html',window.location.href).href+'\n\nPaste this private code\n'+access.code+'\n\nValid until '+new Date(access.expires).toLocaleString('en-GB',{timeZone:'Europe/London'})+' UK time. Please keep your code private.';
-    output.hidden=false;output.focus();output.select();
-    status.textContent='Copy now. The code cannot be retrieved after refreshing.';
+    const link=new URL('report.html',window.location.href);
+    link.hash='report='+access.code;
+    output.value='Your Find UK Business listing activity\n\nTap this private link to view your report:\n'+link.href+'\n\nValid until '+new Date(access.expires).toLocaleString('en-GB',{timeZone:'Europe/London'})+' UK time. Please keep your link private.';
+    output.hidden=false;copy.hidden=false;
+    status.textContent='Copy the message now. The link cannot be retrieved after refreshing.';
    }catch{status.textContent='Change unconfirmed. Try again before sharing.'}
    finally{create.disabled=revoke.disabled=false}
   }
   create.onclick=()=>changeAccess(false);revoke.onclick=()=>changeAccess(true);
-  panel.append(summary,help,create,revoke,status,output);box.append(panel);
+  copy.onclick=async()=>{
+   if(copy.hidden||!output.value||!box.isConnected)return;
+   const message=output.value;
+   try{
+    await navigator.clipboard.writeText(message);
+    if(box.isConnected&&output.value===message)status.textContent='Private message copied. Share only with the verified owner.';
+   }catch{
+    if(box.isConnected&&output.value===message){output.focus();output.select();status.textContent='Press and hold the selected message to copy it.'}
+   }
+  };
+  panel.append(summary,help,create,revoke,status,output,copy);box.append(panel);
  }
 }
 async function loadListings(){
@@ -498,6 +510,7 @@ byId('refresh').onclick=loadReviews;
 byId('logout').onclick=()=>{api('/auth/v1/logout?scope=local',{}).catch(()=>{});clearSession();};
 window.addEventListener('pagehide',clearSession);
 </script></body></html>
+
 
 
 

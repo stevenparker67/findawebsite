@@ -1,0 +1,25 @@
+name: Verify one-tap private listing reports
+on:
+  push:
+    branches: [stage-launch-batch]
+    paths: ['report.html','reviews.html','tests/report-link-browser.py','.github/workflows/report-link.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  report-link:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            /reviews.html
+            /report.html
+            /listing-photo.js
+            /tests/report-link-browser.py
+          sparse-checkout-cone-mode: false
+      - run: python3 -m pip install playwright==1.56.0
+      - name: Test admin-to-owner report link without live data or emails
+        run: python3 tests/report-link-browser.py

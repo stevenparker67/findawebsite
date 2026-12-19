@@ -6,9 +6,9 @@
 *{box-sizing:border-box}body{margin:0;background:#f2f6f6;color:#102c42;font:17px/1.5 system-ui,sans-serif}header{background:#102c42;padding:22px;color:white;font-weight:750}header a{color:inherit;text-decoration:none}main,header div{max-width:640px;margin:auto}main{padding:24px 16px}h1{font-size:1.85rem;line-height:1.2;margin:12px 0;overflow-wrap:anywhere}section,form{background:white;padding:22px;border-radius:16px;box-shadow:0 3px 12px #1231}input,button{width:100%;border-radius:9px;padding:13px;font:inherit;margin-top:8px}input{border:1px solid #617889}button{border:0;background:#08715e;color:white;font-weight:700;cursor:pointer}button:disabled{opacity:.6}label{font-weight:650}small{display:block;margin:12px 0;color:#456072}.row{display:flex;justify-content:space-between;gap:12px;border-bottom:1px solid #dae4e6;padding:13px 0}.hero{color:#086953;font-size:3rem;line-height:1.2;font-weight:800}#status{color:#932d19}b{font-variant-numeric:tabular-nums}a{color:#086953}
 </style></head>
 <body><header><div><a href="./">Find UK Business</a> &nbsp; / &nbsp; Listing activity</div></header>
-<main><form id="access"><h1>Your listing report</h1><p>Paste the private code supplied by Find UK Business. Each code works for one listing for seven days.</p>
+<main><form id="access"><h1>Your listing report</h1><p>Open the private report link supplied by Find UK Business, or paste your report code below. Access works for one listing for seven days.</p>
 <label for="code">Report code</label><input required id="code" type="password" autocomplete="off" spellcheck="false" maxlength="100">
-<button>View my report</button><small>Anyone with this code can view your figures. Keep it private.</small>
+<button>View my report</button><small>Anyone with the link or code can view your figures. Keep it private.</small>
 <a href="mailto:findukbusiness@gmail.com?subject=Listing%20report%20request">Request a code</a></form>
 <p role="status" id="status"></p>
 <section hidden id="report"><h1 id="business"></h1><small id="date"></small>
@@ -31,25 +31,38 @@ const databaseKey = "sb_publishable_95QFqDHmEn2tDFscVXnIUA_vk2GzmaA";
 const byId=id=>document.getElementById(id);
 
 const form=byId('access'), report=byId('report'), statusLine=byId('status');
-let request=0;
+let request=0,activeRequest=null;
+const codeInput=byId('code'),submit=form.querySelector('button');
 function closeReport(){
- request++;form.reset();form.hidden=false;report.hidden=true;form.querySelector('button').disabled=false;
+ request++;activeRequest?.abort();activeRequest=null;
+ form.reset();form.hidden=false;report.hidden=true;submit.disabled=false;codeInput.disabled=false;
  byId('period').onchange=null;byId('period').value='recent';
  for(const el of report.querySelectorAll('b,small[id],h1'))el.textContent='';
  statusLine.textContent='';
 }
 byId('close').onclick=closeReport;
 window.addEventListener('pagehide',closeReport);
-form.onsubmit=async e=>{
- e.preventDefault();const number=++request;
- const code=byId('code').value.trim();form.reset();
- if(!/^[a-f0-9]{64}$/.test(code)){statusLine.textContent='Paste the complete code from your message.';return}
- statusLine.textContent='Loading your report…';form.querySelector('button').disabled=true;
+form.onsubmit=e=>{
+ e.preventDefault();if(!submit.disabled)loadReport(codeInput.value.trim());
+};
+async function loadReport(code){
+ const number=++request;
+ if(!/^[a-f0-9]{64}$/.test(code)){
+  statusLine.textContent='Paste the complete code from your message.';return;
+ }
+ activeRequest?.abort();
+ const controller=new AbortController();
+ activeRequest=controller;
+ const timer=setTimeout(()=>controller.abort(),15000);
+ // Keep the password field available for retries when the network fails;
+ // clear it on success, invalid/expired access, or leaving the page.
+ codeInput.value=code;codeInput.disabled=true;submit.disabled=true;
+ statusLine.textContent='Loading your report…';
  try{
- const result=await fetch(databaseUrl+'/rest/v1/rpc/read_listing_report',{method:'POST',headers:{apikey:databaseKey,'Content-Type':'application/json'},body:JSON.stringify({p_code:code}),cache:'no-store',signal:AbortSignal.timeout(15000)});
+ const result=await fetch(databaseUrl+'/rest/v1/rpc/read_listing_report',{method:'POST',headers:{apikey:databaseKey,'Content-Type':'application/json'},body:JSON.stringify({p_code:code}),cache:'no-store',signal:controller.signal});
  if(!result.ok)throw Error();
  const row=await result.json();if(number!==request)return;
- if(!row){statusLine.textContent='This code is invalid or has expired. Please request a new one.';return}
+ if(!row){codeInput.value='';statusLine.textContent='This link or code is invalid or has expired. Please request a new one.';return}
  byId('business').textContent=row.name;
  byId('date').textContent='Figures as of '+new Date(row.stats.as_of+'T12:00:00Z').toLocaleDateString('en-GB',{dateStyle:'long',timeZone:'Europe/London'});
  function showPeriod(){
@@ -64,8 +77,31 @@ form.onsubmit=async e=>{
   }
  }
  byId('period').onchange=showPeriod;showPeriod();
- statusLine.textContent='';form.hidden=true;report.hidden=false;
- }catch{if(number===request)statusLine.textContent='Unable to load the report. Try again shortly.'}
- finally{if(number===request)form.querySelector('button').disabled=false}
-};
+ codeInput.value='';statusLine.textContent='';form.hidden=true;report.hidden=false;
+ }catch{if(number===request){
+  report.hidden=true;
+  statusLine.textContent='Unable to load the report. Your code is still here. Try View my report again shortly.';
+ }}
+ finally{
+  clearTimeout(timer);
+  if(number===request){activeRequest=null;submit.disabled=false;codeInput.disabled=false}
+ }
+}
+// Fragments are not part of HTTP requests. Remove the bearer credential
+// from the address and current history entry before loading the report.
+function openPrivateLink(){
+ const hash=window.location.hash;
+ if(!hash.startsWith('#report='))return;
+ const code=hash.slice('#report='.length);
+ try{history.replaceState(null,'',window.location.pathname+window.location.search)}catch{
+  statusLine.textContent='Please open the report page directly and paste your private code.';return;
+ }
+ closeReport();
+ if(!/^[a-f0-9]{64}$/.test(code)){
+  statusLine.textContent='This report link is incomplete. Please request the full link or code.';return;
+ }
+ loadReport(code);
+}
+window.addEventListener('hashchange',openPrivateLink);
+openPrivateLink();
 </script></body></html>
