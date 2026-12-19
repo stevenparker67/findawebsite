@@ -63,7 +63,7 @@ button:disabled{opacity:.6}
 </form></details>
 <details style="margin-top:1rem">
 <summary id="notice-summary" style="cursor:pointer;font-size:1.2rem;font-weight:700">Free listing expiry reminders</summary>
-<p>Checked whenever you open or refresh reviews. Reminders are due 30, 7 and 1 day before expiry, and when a listing expires. Only the most recent notice is shown; expiry notices are retained here for seven days. Automatic delivery is off before launch. Open or copy the message, send it yourself, then mark it sent.</p>
+<p>Checked whenever you open or refresh reviews. Reminders are due 30, 7 and 1 day before expiry, and when a listing expires. Only the most recent notice is shown; expiry notices are retained here for seven days. Automatic delivery is off before launch. When it is enabled, manual sending controls are hidden to prevent duplicate emails.</p>
 <div id="notices"></div>
 </details>
 <h2>Local advertising limits</h2>
@@ -370,17 +370,18 @@ async function loadReminders(args={}){
  try{
   const rows=await api('/rest/v1/rpc/founding_reminders',args);
   if(number!==noticeRequest)return;
-  const count=rows.filter(r=>[30,7,1,0].includes(r.stage)&&!r.recorded).length;
+  const count=rows.filter(r=>[30,7,1,0].includes(r.stage)&&!r.recorded&&!r.delivery_state).length;
   summary.textContent='Free listing expiry reminders · '+count+' due';
   byId('notices').textContent=rows.length?'':'No active or recently expired free listings.';
   const date=new Intl.DateTimeFormat('en-GB',{dateStyle:'long',timeStyle:'short',timeZone:'Europe/London'});
   for(const r of rows){
    const end=date.format(new Date(r.expires))+' UK time';
    const due=[30,7,1,0].includes(r.stage),expired=r.stage===0;
-   const status=r.recorded?'Marked sent · '+date.format(new Date(r.recorded)):
-    expired?'Expiry notice due':due?(r.stage===1?'Final reminder due':r.stage+'-day reminder due'):'First reminder due 30 days before expiry';
+   const status=r.recorded?'Recorded sent · '+date.format(new Date(r.recorded)):
+    r.delivery_state==='claimed'?'Automatic delivery claimed — do not send again':r.delivery_state==='review'?'Delivery needs review — do not send again':
+    due&&r.automatic_delivery?'Queued for automatic delivery':expired?'Expiry notice due':due?(r.stage===1?'Final reminder due':r.stage+'-day reminder due'):'First reminder due 30 days before expiry';
    const box=card('notices',r.name,(expired?'Free listing ended ':'Free listing ends ')+end+'\n'+status);
-   if(!due||r.recorded)continue;
+   if(!due||r.recorded||r.automatic_delivery||r.delivery_state)continue;
    const address=document.createElement('p'),message=document.createElement('textarea');
    address.textContent=r.contact||'No email address on file';
    message.readOnly=true;message.rows=14;
