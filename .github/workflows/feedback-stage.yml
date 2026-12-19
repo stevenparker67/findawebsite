@@ -1,0 +1,43 @@
+name: Isolated feedback review
+on:
+  push:
+    branches: [stage-feedback-review]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 7
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: fixture
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            /reviews.html
+            /tests/feedback-browser.py
+            /staging/feedback-review.sql
+            /staging/feedback-review.test.sql
+          sparse-checkout-cone-mode: false
+      - name: Run disposable database permissions tests
+        env:
+          PG_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          docker cp staging/feedback-review.sql "$PG_CONTAINER:/tmp/feedback-review.sql"
+          docker cp staging/feedback-review.test.sql "$PG_CONTAINER:/tmp/feedback-review.test.sql"
+          docker exec "$PG_CONTAINER" psql -U postgres -v ON_ERROR_STOP=1 -f /tmp/feedback-review.test.sql
+      - run: python3 -m pip install playwright==1.56.0
+      - name: Test private UI with simulated backend (no live traffic)
+        env:
+          CHROME_BIN: /usr/bin/google-chrome
+        run: python3 tests/feedback-browser.py

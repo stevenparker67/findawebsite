@@ -1,0 +1,109 @@
+"""Run the staged private feedback UI against synthetic responses. No live requests."""
+import json
+import os
+from pathlib import Path
+from urllib.parse import urlsplit, parse_qs
+from playwright.sync_api import sync_playwright, expect
+
+root = Path(__file__).resolve().parents[1]
+html = (root / "reviews.html").read_text()
+rows = [
+    dict(id="00000000-0000-4000-8000-000000000001", town="Dartford", topic="map", outcome="suggestion", comments="<img src=x onerror=alert(1)> Please add a map tip.", created_at="2026-12-17T09:00:00Z", reviewed=False),
+    dict(id="00000000-0000-4000-8000-000000000002", town="York", topic="search", outcome="problem", comments="An old report.", created_at="2026-12-18T09:00:00Z", reviewed=True),
+]
+requests = []
+fail = {"patch": False, "get": False, "empty": False}
+headers = {"Access-Control-Allow-Origin":"*", "Access-Control-Allow-Methods":"GET,POST,PATCH,OPTIONS", "Access-Control-Allow-Headers":"*", "Content-Type":"application/json"}
+def respond(route):
+    req = route.request
+    u = urlsplit(req.url)
+    if u.netloc == "fixture.invalid":
+        return route.fulfill(status=200, content_type="text/html" if u.path=="/reviews.html" else "application/javascript", body=html if u.path=="/reviews.html" else "")
+    if u.netloc != "ogjavfzcfihsmghxchxi.supabase.co":
+        return route.abort()
+    if req.method == "OPTIONS":
+        return route.fulfill(status=204, headers=headers)
+    path=u.path
+    requests.append((req.method,path))
+    status, result=200,None
+    if path=="/auth/v1/token":
+        result={"access_token":"fixture-only-token"}
+    elif path=="/auth/v1/logout":
+        result={}
+    elif path=="/rest/v1/rpc/trade_dashboard":
+        result={"applications":[], "limits":[]}
+    elif path=="/rest/v1/rpc/founding_reminders":
+        result=[]
+    elif path=="/rest/v1/beta_feedback":
+        assert req.headers.get("authorization")=="Bearer fixture-only-token"
+        q=parse_qs(u.query)
+        reviewed=q["reviewed"][0]=="eq.true"
+        if req.method=="GET":
+            status, result=(500, {}) if fail["get"] else (200,[r.copy() for r in rows if r["reviewed"]==reviewed])
+        elif req.method=="PATCH":
+            assert set(req.post_data_json)=={"reviewed"}
+            assert req.post_data_json["reviewed"] is not reviewed
+            assert req.headers["prefer"]=="return=representation"
+            if fail["patch"]:
+                status,result=500,{}
+            elif fail["empty"]:
+                result=[]
+            else:
+                result=[]
+                for row in rows:
+                    if q["id"][0]=="eq."+row["id"] and row["reviewed"]==reviewed:
+                        row["reviewed"]=not reviewed
+                        result.append({"id":row["id"],"reviewed":row["reviewed"]})
+    else:
+        raise AssertionError("Unexpected fixture request: "+path)
+    route.fulfill(status=status, headers=headers, body=json.dumps(result))
+
+with sync_playwright() as p:
+    browser=p.chromium.launch(executable_path=os.environ.get("CHROME_BIN"),args=["--no-sandbox"])
+    page=browser.new_page(viewport={"width":390,"height":844})
+    errors=[]
+    page.on("pageerror",lambda e:errors.append(str(e)))
+    page.route("**/*",respond)
+    page.goto("https://fixture.invalid/reviews.html")
+    expect(page.locator("main")).to_be_hidden()
+    assert not requests
+    page.locator("#email").fill("fixture@example.invalid")
+    page.locator("#password").fill("fixture-password")
+    page.get_by_role("button",name="Sign in").click()
+    expect(page.locator("#reports")).to_contain_text("Dartford")
+    expect(page.locator("#reports")).not_to_contain_text("York")
+    expect(page.locator("#reports img")).to_have_count(0)
+    fail["patch"]=True
+    page.get_by_role("button", name="Mark reviewed").click()
+    expect(page.locator("#reports")).to_contain_text("Could not confirm")
+    assert not rows[0]["reviewed"]
+    fail["patch"]=False
+    fail["empty"]=True
+    page.get_by_role("button", name="Mark reviewed").click()
+    expect(page.locator("#reports")).to_contain_text("Could not confirm")
+    assert not rows[0]["reviewed"]
+    fail["empty"]=False
+    page.get_by_role("button", name="Mark reviewed").click()
+    expect(page.locator("#feedback-status")).to_contain_text("No feedback waiting")
+    assert rows[0]["reviewed"]
+    page.locator("#feedback-filter").select_option("reviewed")
+    expect(page.locator("#reports")).to_contain_text("York")
+    expect(page.locator("#reports")).to_contain_text("Dartford")
+    page.locator("#reports article").filter(has_text="Dartford").get_by_role("button",name="Move back to review").click()
+    expect(page.locator("#reports")).not_to_contain_text("Dartford")
+    assert not rows[0]["reviewed"]
+    page.locator("#feedback-filter").select_option("new")
+    expect(page.locator("#reports")).to_contain_text("Dartford")
+    fail["get"]=True
+    page.get_by_role("button",name="Refresh reviews").click()
+    expect(page.locator("#feedback-status")).to_contain_text("Feedback is unavailable")
+    expect(page.locator("main")).to_be_visible()
+    fail["get"]=False
+    page.get_by_role("button",name="Refresh reviews").click()
+    expect(page.locator("#reports")).to_contain_text("Dartford")
+    page.get_by_role("button",name="Sign out").click()
+    expect(page.locator("main")).to_be_hidden()
+    expect(page.locator("#reports")).to_be_empty()
+    assert errors==[],errors
+    browser.close()
+print("PASS: private feedback read/filter, safe rendering, failed/empty write, review, reopen, refresh recovery and sign-out.")

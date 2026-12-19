@@ -85,8 +85,11 @@ button:disabled{opacity:.6}
 <h2>Business applications</h2>
 <p>Check the first town carefully. Spelling determines which group of 50 applies. All online applicants share UK Online. Founding approval starts 12 months free. Paid listings keep their existing payment terms. Decisions are recorded and final here.</p>
 <div id="applications"></div>
-<h2>Latest feedback</h2><p>Showing up to 100 recent reports.</p>
-<div id="reports"></div></main>
+<h2>Customer feedback</h2>
+<p>Read suggestions and problem reports, then mark them reviewed when you have dealt with them. Feedback is private.</p>
+<label for="feedback-filter">Feedback to show</label>
+<select id="feedback-filter"><option value="new">Needs review</option><option value="reviewed">Reviewed</option></select>
+<p role="status" id="feedback-status"></p><div id="reports"></div></main>
 <template id="review"><form>
 <label><input type="checkbox" name="identity"> UK business identity verified</label>
 <label><input type="checkbox" name="contact"> Contact verified</label>
@@ -412,28 +415,67 @@ async function loadReminders(args={}){
  }
 }
 
+let feedbackVersion=0;
+const feedbackFilter=byId('feedback-filter'),feedbackStatus=byId('feedback-status');
+function clearFeedback(){
+ feedbackVersion++;feedbackFilter.value='new';feedbackStatus.textContent='';byId('reports').replaceChildren();
+}
+async function loadFeedback(message=''){
+ const seq=++feedbackVersion,sessionVersion=version,showReviewed=feedbackFilter.value==='reviewed';
+ const current=()=>seq===feedbackVersion&&sessionVersion===version&&!!token;
+ byId('reports').replaceChildren();feedbackStatus.textContent='Loading feedback…';
+ try{
+  const reports=await api('/rest/v1/beta_feedback?select=id,town,topic,outcome,comments,created_at,reviewed&reviewed=eq.'+showReviewed+'&order=created_at.'+(showReviewed?'desc':'asc')+',id.asc&limit=100');
+  if(!current())return;
+  if(!Array.isArray(reports))throw Error();
+  feedbackStatus.textContent=(message?message+' ':'')+(reports.length?(reports.length===100?'Showing up to 100 reports.':reports.length+(reports.length===1?' report.':' reports.')):showReviewed?'No reviewed feedback.':'No feedback waiting for review.');
+  for(const row of reports){
+   const article=card('reports',row.town+' · '+row.topic+' · '+row.outcome,new Date(row.created_at).toLocaleString('en-GB',{timeZone:'Europe/London'})+' UK time\n'+row.comments);
+   const button=document.createElement('button'),result=document.createElement('p');
+   result.setAttribute('role','status');button.type='button';
+   button.textContent=showReviewed?'Move back to review':'Mark reviewed';
+   article.append(button,result);
+   button.onclick=async()=>{
+    if(!current()||button.disabled)return;
+    button.disabled=true;result.textContent='Saving…';
+    try{
+     const res=await fetch(databaseUrl+'/rest/v1/beta_feedback?id=eq.'+encodeURIComponent(row.id)+'&reviewed=eq.'+showReviewed+'&select=id,reviewed',{
+      method:'PATCH',headers:{apikey:databaseKey,Authorization:'Bearer '+token,'Content-Type':'application/json',Prefer:'return=representation'},
+      body:JSON.stringify({reviewed:!showReviewed}),cache:'no-store',signal:AbortSignal.timeout(15000)
+     });
+     if(!res.ok)throw Error();
+     const saved=await res.json();
+     if(!current())return;
+     if(!Array.isArray(saved)||saved.length!==1||saved[0].id!==row.id||saved[0].reviewed!==!showReviewed)throw Error();
+     await loadFeedback(showReviewed?'Moved back to review.':'Marked reviewed.');
+    }catch{
+     if(current())result.textContent='Could not confirm the change. Refresh reviews and try again.';
+    }finally{if(current())button.disabled=false;}
+   };
+  }
+ }catch{if(current())feedbackStatus.textContent='Feedback is unavailable. Refresh reviews to try again.';}
+}
+feedbackFilter.onchange=()=>loadFeedback();
 function clearSession(){
  clearInvite();byId('invitations').open=false;
  clearReminders();
  resetManagement();
  clearCheck();cap.reset();byId('waiting').replaceChildren();byId('raised').replaceChildren();
  version++;token='';main.hidden=true;login.hidden=false;login.reset();
- byId('applications').replaceChildren();byId('reports').replaceChildren();notice.textContent='';
+ byId('applications').replaceChildren();clearFeedback();notice.textContent='';
 }
 async function loadReviews(){
  const current=++version;
  notice.textContent='Loading reviews…';
  try{
-  const [queue,reports]=await Promise.all([api('/rest/v1/rpc/trade_dashboard',{}),api('/rest/v1/beta_feedback?select=town,topic,outcome,comments,created_at&order=created_at.desc&limit=100')]);
+  const queue=await api('/rest/v1/rpc/trade_dashboard',{});
   if(current!==version)return;
   const rows=queue.applications;
   byId('waiting').textContent=rows.some(r=>r.blocked)?'':'Nobody waiting.';
   byId('raised').textContent=queue.limits.map(r=>r.town+' · '+r.trade+' — '+r.places).join('\n')||'No increases yet.';
   byId('applications').textContent=rows.some(r=>!r.blocked)?'':'No applications awaiting review here.';
-  byId('reports').textContent=reports.length?'':'No feedback yet.';
   rows.forEach(application);
-  reports.forEach(row=>card('reports',row.town+' · '+row.topic+' · '+row.outcome,new Date(row.created_at).toLocaleString('en-GB')+'\n'+row.comments));
-  main.hidden=false;login.hidden=true;notice.textContent='';
+  main.hidden=false;login.hidden=true;notice.textContent='';loadFeedback();
   clearReminders();loadReminders();resetManagement();if(management.open)loadListings();
  }catch{
   if(current!==version)return;
@@ -456,5 +498,6 @@ byId('refresh').onclick=loadReviews;
 byId('logout').onclick=()=>{api('/auth/v1/logout?scope=local',{}).catch(()=>{});clearSession();};
 window.addEventListener('pagehide',clearSession);
 </script></body></html>
+
 
 
