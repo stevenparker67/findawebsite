@@ -383,18 +383,24 @@ document.getElementById("load-amenities").addEventListener("click", async () => 
       if (!manifestResponse.ok) throw Error("UK dataset index unavailable");
       const manifest = await manifestResponse.json();
       if (manifest.schema !== 1 || !manifest.tiles || typeof manifest.tiles !== "object" || Array.isArray(manifest.tiles)) throw Error("Invalid UK dataset index");
+      // Production builds contain lighter tiles for all non-parking searches.
+      // Schema-1 raw repository/older manifests remain compatible.
+      const lean=!sport&&type!=="parking"&&Object.hasOwn(manifest,"essential_tiles");
+      const tileIndex=lean?manifest.essential_tiles:manifest.tiles;
+      if(!tileIndex||typeof tileIndex!=="object"||Array.isArray(tileIndex))throw Error("Invalid UK tile index");
+      const tileFolder=folder+(lean?"essentials/":"");
       const keys = [];
       for (let y = Math.floor(bounds.getSouth()*4); y <= Math.floor(bounds.getNorth()*4); y++)
         for (let x = Math.floor(bounds.getWest()*4); x <= Math.floor(bounds.getEast()*4); x++) {
           const key = y+"_"+x;
-          if (Object.hasOwn(manifest.tiles,key)) keys.push(key);
+          if (Object.hasOwn(tileIndex,key)) keys.push(key);
         }
       if (keys.length > (radius?20:9)) throw Error("Choose a smaller distance or zoom closer to a town");
       const tiles = await Promise.all(keys.map(async key => {
-        const response = await fetch(folder+key+".json",{signal});
+        const response = await fetch(tileFolder+key+".json",{signal});
         if (!response.ok) throw Error("Local dataset unavailable");
         const tile = await response.json();
-        if (!Array.isArray(tile.places)) throw Error("Invalid local dataset");
+        if (!Array.isArray(tile.places)||tile.places.length!==tileIndex[key]) throw Error("Invalid local dataset");
         return tile.places;
       }));
       data = {places:tiles.flat()};
@@ -1006,4 +1012,5 @@ document.getElementById("reset-directory").addEventListener("click", () => { doc
 </footer>
 </body>
 </html>
+
 

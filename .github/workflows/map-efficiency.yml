@@ -1,0 +1,46 @@
+name: Verify lightweight map tiles
+on:
+  push:
+    branches: [stage-launch-batch]
+    paths: ['tools/build_directory.py','tests/map-tiles-build.py','tests/map-tiles-browser.py','.github/workflows/map-efficiency.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            /*.html
+            /*.js
+            /uk-town-centres.json
+            /tools/build_directory.py
+            /data/london-amenities.json
+            /data/uk-amenities/
+            /data/uk-sports/
+            /tests/map-tiles-build.py
+          sparse-checkout-cone-mode: false
+      - name: Build and compare all original and reduced tile contents
+        run: |
+          python3 tests/map-tiles-build.py
+          python3 tools/build_directory.py
+          python3 tests/map-tiles-build.py --full
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            /index.html
+            /service-areas.js
+            /tests/map-tiles-browser.py
+          sparse-checkout-cone-mode: false
+      - run: python3 -m pip install playwright==1.56.0
+      - name: Test lighter tile requests and compatibility
+        run: python3 tests/map-tiles-browser.py

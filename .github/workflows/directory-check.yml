@@ -82,7 +82,7 @@ jobs:
             p.route('**/*',handle)
             errors=[]
             p.on('pageerror',lambda e:errors.append(str(e)))
-            p.add_init_script("""window.supabase={createClient:()=>({from:()=>({select:()=>({eq:async()=>({data:[{id:'test',business_name:'Demo Baker',category:'Baker',location:'UK Online',business_type:'online',description:'Demo',website:'https://example.org'}]})})})})}""")
+            p.add_init_script("""window.supabase={createClient:()=>({from:()=>({select:()=>{const q={eq:()=>q,order:()=>q,limit:()=>q,in:()=>q,gt:()=>q,then:resolve=>Promise.resolve({data:[{id:'70000000-0000-4000-8000-000000000001',business_name:'Demo Baker',category:'Baker',location:'UK Online',business_type:'online',description:'Demo',website:'https://example.org'}],count:1}).then(resolve)};return q}})})}""")
             for page in ['index','privacy','terms','beta','report','register','reviews']:
              p.goto('http://localhost/'+page+'.html')
              assert not p.evaluate('Boolean(window.untrustedRan)'),page
@@ -141,3 +141,4 @@ jobs:
             print(w,'completed')
             p.close()
           PY
+

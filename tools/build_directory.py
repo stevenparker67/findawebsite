@@ -100,6 +100,10 @@ for kind in ('amenities', 'sports'):
     if index['schema'] != 1 or not index['tiles']:
         raise ValueError(f'Invalid manifest: {manifest}')
     total = 0
+    essential_tiles = {}
+    essential_count = 0
+    full_bytes = 0
+    essential_bytes = 0
     for key, count in index['tiles'].items():
         if not re.fullmatch(r'-?\d+_-?\d+', key):
             raise ValueError(f'Invalid tile: {key}')
@@ -109,6 +113,27 @@ for kind in ('amenities', 'sports'):
         if not isinstance(places, list) or len(places) != count:
             raise ValueError(f'Count mismatch: {tile}')
         total += count
+        full_bytes += (out / tile).stat().st_size
+        if kind == 'amenities':
+            # Most UK records are parking. A pharmacy, hospital, station etc.
+            # does not need to download them. Preserve every original tile so
+            # open tabs and legacy schema-1 clients continue to work.
+            essentials = [row for row in places if row.get('category') != 'parking']
+            if essentials:
+                dest = out / folder / 'essentials' / (key + '.json')
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                dest.write_text(json.dumps({'places': essentials}, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
+                essential_tiles[key] = len(essentials)
+                essential_count += len(essentials)
+                essential_bytes += dest.stat().st_size
+    if kind == 'amenities':
+        expected = index.get('categories', {}).get('parking')
+        if expected is not None and essential_count + expected != total:
+            raise ValueError('Essential-place partition must retain every non-parking record')
+        index['essential_tiles'] = essential_tiles
+        (out / manifest).write_text(json.dumps(index, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
+        print('Non-parking map tiles:', len(essential_tiles), 'tiles,', essential_count, 'places,',
+              essential_bytes, 'bytes compared with', full_bytes, 'bytes for original tiles')
     print(kind, len(index['tiles']), 'tiles,', total, 'places')
 
 print('Public files:', sum(p.is_file() for p in out.rglob('*')))
@@ -123,3 +148,4 @@ except OSError:
         previous.rename(target)
     raise
 stage.cleanup()
+
