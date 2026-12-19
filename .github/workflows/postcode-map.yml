@@ -1,0 +1,23 @@
+name: Check postcode map centring
+on:
+  workflow_dispatch:
+  push:
+    branches: [finish-postcode-map]
+    paths: ['index.html','tests/postcode-map.py','.github/workflows/postcode-map.yml']
+permissions:
+  contents: read
+jobs:
+  postcode:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            /index.html
+            /service-areas.js
+            /tests/postcode-map.py
+          sparse-checkout-cone-mode: false
+      - run: python3 -m pip install playwright==1.56.0
+      - run: python3 tests/postcode-map.py

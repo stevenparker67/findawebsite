@@ -124,8 +124,8 @@ footer {
 <h2 id="map-heading">Explore the UK map</h2>
 <details open style="margin-bottom:12px;"><summary style="cursor:pointer;background:#102b46;color:white;padding:14px;border-radius:10px;font-weight:bold;">Essential places — show or hide options</summary><p>Zoom in on a town or centre the map on your location. Choose a type of place, then search this map area. Tap a blue marker for details. Mapped facilities are separate from advertised listings. Check opening times and access with the venue.</p>
 <p>Coverage is incomplete. Check access, charges and opening hours. Some car parks and toilets are private.</p>
-<details><summary style="cursor:pointer;padding:10px 0;">Map data and downloads</summary><p>Geofabrik UK / BBBike London / &copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a>, <a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener noreferrer">ODbL</a>. <a href="data/london-amenities.json">Download London source dataset</a>. <a href="data/uk-amenities/manifest.json">UK essential places index</a> · <a hidden href="data/uk-sports/manifest.json">UK sports dataset index</a>.</p></details>
-<label for="amenity-type"><strong>Choose a place or sport</strong></label><select id="amenity-type" style="width:100%;padding:12px;"><option value="">Select a type or hide places</option><optgroup label="Essential places"><option value="police">Police stations</option><option value="hospital">Hospitals</option><option value="doctors">GP surgeries</option><option value="pharmacy">Pharmacies</option><option value="station">Railway stations</option><option value="toilets">Mapped toilets</option><option value="parking">Mapped car parks</option><option value="library">Libraries</option><option value="atm">Cash machines</option></optgroup><optgroup label="Gyms &amp; Sports" hidden disabled><option value="sport-all">All sports</option><option value="sport-gym">Gyms &amp; fitness</option><option value="sport-swim">Swimming</option><option value="sport-football">Football</option><option value="sport-golf">Golf</option><option value="sport-bowls">Bowls</option><option value="sport-tennis">Tennis</option><option value="sport-cricket">Cricket</option><option value="sport-rugby">Rugby</option><option value="sport-combat">Boxing &amp; martial arts</option><option value="sport-yoga">Yoga &amp; Pilates</option><option value="sport-other">Other sports</option></optgroup></select><button type="button" id="amenity-near-me">Centre map on my location</button><label for="map-town"><strong>Or centre on a town</strong></label><input id="map-town" maxlength="100" placeholder="e.g. Dartford" autocomplete="off"><button type="button" id="centre-map-town">Centre map on this town</button><label for="amenity-radius"><strong>Distance from map centre</strong></label><select id="amenity-radius" style="width:100%;padding:12px;margin-top:6px;"><option value="">Visible map area</option><option value="0.5">Within half a mile</option><option value="1">Within 1 mile</option><option value="5">Within 5 miles</option><option value="10">Within 10 miles</option></select><p style="font-size:13px;">Straight-line distance from map centre. To search near you, centre the map on your location first.</p><button type="button" id="load-amenities">Search this map area</button><p id="amenity-status" role="status">Zoom into a town to search.</p></details>
+<details><summary style="cursor:pointer;padding:10px 0;">Map data and downloads</summary><p>Geofabrik UK / BBBike London / &copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a>, <a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener noreferrer">ODbL</a>. <a href="data/london-amenities.json">Download London source dataset</a>. <a href="data/uk-amenities/manifest.json">UK essential places index</a> · <a hidden href="data/uk-sports/manifest.json">UK sports dataset index</a>.</p><p>Great Britain postcode centres from <a href="https://postcodes.io/docs/licences/" target="_blank" rel="noopener noreferrer">Postcodes.io — data licences</a>. Contains Ordnance Survey data © Crown copyright and database right 2025. Contains Royal Mail data © Royal Mail copyright and database right 2025. Contains National Statistics data © Crown copyright and database right 2025. Contains NRS data © Crown copyright and database right 2025.</p></details>
+<label for="amenity-type"><strong>Choose a place or sport</strong></label><select id="amenity-type" style="width:100%;padding:12px;"><option value="">Select a type or hide places</option><optgroup label="Essential places"><option value="police">Police stations</option><option value="hospital">Hospitals</option><option value="doctors">GP surgeries</option><option value="pharmacy">Pharmacies</option><option value="station">Railway stations</option><option value="toilets">Mapped toilets</option><option value="parking">Mapped car parks</option><option value="library">Libraries</option><option value="atm">Cash machines</option></optgroup><optgroup label="Gyms &amp; Sports" hidden disabled><option value="sport-all">All sports</option><option value="sport-gym">Gyms &amp; fitness</option><option value="sport-swim">Swimming</option><option value="sport-football">Football</option><option value="sport-golf">Golf</option><option value="sport-bowls">Bowls</option><option value="sport-tennis">Tennis</option><option value="sport-cricket">Cricket</option><option value="sport-rugby">Rugby</option><option value="sport-combat">Boxing &amp; martial arts</option><option value="sport-yoga">Yoga &amp; Pilates</option><option value="sport-other">Other sports</option></optgroup></select><button type="button" id="amenity-near-me">Centre map on my location</button><label for="map-town"><strong>Or centre on a town or postcode</strong></label><input id="map-town" maxlength="100" placeholder="e.g. Dartford or SW1A 1AA" autocomplete="off"><button type="button" id="centre-map-town">Centre map on this place</button><p style="font-size:13px;">Enter a full Great Britain postcode or a UK town. Postcodes are looked up using <a href="https://postcodes.io/" target="_blank" rel="noopener noreferrer">Postcodes.io</a> only when you press the button. For Northern Ireland, use a town.</p><label for="amenity-radius"><strong>Distance from map centre</strong></label><select id="amenity-radius" style="width:100%;padding:12px;margin-top:6px;"><option value="">Visible map area</option><option value="0.5">Within half a mile</option><option value="1">Within 1 mile</option><option value="5">Within 5 miles</option><option value="10">Within 10 miles</option></select><p style="font-size:13px;">Straight-line distance from map centre. To search near you, centre the map on your location first.</p><button type="button" id="load-amenities">Search this map area</button><p id="amenity-status" role="status">Zoom into a town to search.</p></details>
 <div id="business-map" style="height:360px;border-radius:12px;background:#e2e8f0;" aria-label="Business map showing public premises and approximate mobile service towns"></div>
 <details id="nearest-places" hidden style="margin-top:12px;background:white;padding:14px;border-radius:12px;"><summary id="nearest-heading" style="cursor:pointer;font-weight:bold;">Nearest mapped places</summary><ol id="nearest-list" style="padding-left:22px;"></ol><small>Distances are straight-line estimates from the map centre at the time of search. Check route and opening times before travelling.</small></details>
 <p id="map-status" role="status">Our map is growing! New businesses are added as our network grows across the UK. Check back regularly to discover more shops and services in your area.</p>
@@ -276,15 +276,46 @@ const mapTownInput=document.getElementById('map-town');
 async function centreMapTown(){
   if(!map){amenityStatus.textContent='Map unavailable.';return}
   const town=mapTownInput.value.trim();
-  if(!town){amenityStatus.textContent='Enter a town name first.';mapTownInput.focus();return}
+  if(!town){amenityStatus.textContent='Enter a town name or full postcode first.';mapTownInput.focus();return}
   const version=++amenityVersion;
+  const postcode=town.toUpperCase().replace(/\s+/g,'');
+  if(/^(?:GIR0AA|[A-Z]{1,2}\d[A-Z\d]?\d[A-Z]{2})$/.test(postcode)){
+    if(/^(BT|IM|JE|GY)\d/.test(postcode)){
+      amenityStatus.textContent='Postcode lookup is available for Great Britain only. Enter a UK town instead.';return;
+    }
+    amenityStatus.textContent='Finding postcode…';
+    try{
+      const response=await fetch('https://api.postcodes.io/postcodes/'+encodeURIComponent(postcode),
+        {signal:AbortSignal.timeout(10000),credentials:'omit',referrerPolicy:'no-referrer',cache:'no-store'});
+      if(version!==amenityVersion)return;
+      if(response.status===404||response.status===400){
+        amenityStatus.textContent='Postcode not found. Check the full postcode or enter a town instead.';return;
+      }
+      if(!response.ok)throw Error('Lookup unavailable');
+      const data=await response.json();
+      if(version!==amenityVersion)return;
+      const p=data?.result;
+      if(data.status!==200||!p||!['England','Scotland','Wales'].includes(p.country)||
+        typeof p.postcode!=='string'||p.postcode.toUpperCase().replace(/\s+/g,'')!==postcode||
+        !Number.isFinite(p.latitude)||!Number.isFinite(p.longitude)||
+        p.latitude<49||p.latitude>61||p.longitude<-9||p.longitude>3){
+        amenityStatus.textContent='No usable Great Britain postcode centre found. Enter a town instead.';return;
+      }
+      clearAmenityResults();
+      map.setView([p.latitude,p.longitude],14);
+      amenityStatus.textContent='Centred on approximate postcode centre '+p.postcode.toUpperCase()+'. Choose a place or sport and search this map area.';
+    }catch{
+      if(version===amenityVersion)amenityStatus.textContent='Postcode lookup temporarily unavailable. Enter a town instead or move the map manually.';
+    }
+    return;
+  }
   amenityStatus.textContent='Finding town…';
   const towns=await loadTownIndex();
   if(version!==amenityVersion)return;
   const key=window.serviceAreas?.clean(town);
   const point=key&&towns&&Object.hasOwn(towns,key)&&towns[key];
   if(!Array.isArray(point)||point.length!==2||!point.every(Number.isFinite)){
-    amenityStatus.textContent='Town not found uniquely in our map index. Enter a different town, use your location, or move the map manually.';return;
+    amenityStatus.textContent='Town not found uniquely in our map index. Try a different town or full Great Britain postcode, use your location, or move the map manually.';return;
   }
   clearAmenityResults();
   map.setView(point,14);
