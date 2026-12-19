@@ -5,7 +5,7 @@ import json
 import os
 from pathlib import Path
 from urllib.parse import urlsplit
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import sync_playwright, expect
 
 root = Path(__file__).resolve().parents[1]
 html = (root/'index.html').read_text()
@@ -144,14 +144,14 @@ with sync_playwright() as pl:
     page.select_option('#amenity-type','pharmacy')
     page.select_option('#amenity-radius','0.5')
     page.click('#load-amenities')
-    page.wait_for_function("document.querySelectorAll('#nearest-list li').length===2")
+    expect(page.locator('#nearest-list li')).to_have_count(2, timeout=8000)
     names_near=page.locator('#nearest-list li span').all_text_contents()
     assert names_near[0].startswith('Nearest pharmacy') and names_near[1].startswith('Near pharmacy'),names_near
     assert 'Within 0.5 miles' in page.inner_text('#amenity-status')
     page.wait_for_timeout(3100)
     page.select_option('#amenity-radius','5')
     page.click('#load-amenities')
-    page.wait_for_function("document.querySelectorAll('#nearest-list li').length===4")
+    expect(page.locator('#nearest-list li')).to_have_count(4, timeout=8000)
     names_near=page.locator('#nearest-list li span').all_text_contents()
     assert [x.split(' — ')[0] for x in names_near]==['Nearest pharmacy','Near pharmacy','Medium pharmacy','Far pharmacy'],names_near
     assert 'Outside pharmacy' not in page.inner_text('#nearest-list')
@@ -161,7 +161,7 @@ with sync_playwright() as pl:
     page.select_option('#amenity-type','sport-bowls')
     page.select_option('#amenity-radius','1')
     page.click('#load-amenities')
-    page.wait_for_function("document.querySelectorAll('#nearest-list li').length===1")
+    expect(page.locator('#nearest-list li')).to_have_count(1, timeout=8000)
     assert 'Local bowls club' in page.inner_text('#nearest-list')
     assert set(page.locator('#amenity-radius option').evaluate_all('(opts)=>opts.map(o=>o.value)'))=={'','0.5','1','5','10'}
     print('PASS: exact map-centred radius filtering, distance-ranked nearest places, marker navigation and sports filtering')
