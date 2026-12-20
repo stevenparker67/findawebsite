@@ -54,7 +54,7 @@ def route(r):
         return r.fulfill(body=json.dumps({"name":"Fixture Bakery","stats":stats} if (code==fixture_code and access["valid"]) or code==old_code else None),content_type="application/json")
     assert req.headers.get("authorization")=="Bearer fixture-only-admin"
     if u.path=="/rest/v1/rpc/trade_dashboard":return r.fulfill(json={"applications":[],"limits":[]})
-    if u.path in ("/rest/v1/rpc/advert_rules","/rest/v1/rpc/founding_reminders","/rest/v1/beta_feedback"):return r.fulfill(json=[])
+    if u.path in ("/rest/v1/rpc/advert_rules","/rest/v1/rpc/founding_reminders","/rest/v1/rpc/discovery_report","/rest/v1/beta_feedback"):return r.fulfill(json=[])
     if u.path=="/rest/v1/rpc/manage_listings":
         return r.fulfill(json=[{"id":business,"business_name":"Fixture Bakery","location":"Fixture Town","category":"Bakery","recent":23,"clicks":45}])
     if u.path=="/rest/v1/rpc/issue_listing_report":

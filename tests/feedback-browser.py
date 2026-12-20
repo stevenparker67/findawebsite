@@ -101,7 +101,7 @@ with sync_playwright() as p:
         page.locator("#discovery-panel summary").click()
         expect(page.locator("#source-results")).to_contain_text("Google")
         expect(page.locator("#source-results")).to_contain_text("QR code")
-        assert page.locator("#source-results tr").last.locator("td").all_text_contents()==["Total","5","2"]
+        assert page.locator("#source-results tr").last.locator("th").all_text_contents()==["Total","5","2"]
     expect(page.locator("#rule-radius")).to_have_value("0.5")
     page.locator("#rule-name").select_option(index=1)
     expect(page.locator("#rule-radius")).to_have_value("10")
