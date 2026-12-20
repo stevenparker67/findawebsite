@@ -14,6 +14,8 @@ rows = [
 ]
 requests = []
 pins=[]
+edits=[]
+limits=[dict(kind="physical",trade="convenience store",miles=0.5,places=5),dict(kind="mobile",trade="hairdresser",miles=10,places=5)]
 bakery=dict(id="00000000-0000-4000-8000-000000000007",business_name="Fixture Bakery",business_type="physical",trade="bakery",location="Example",category="Bakery",founding_requested=True,plan="founding",blocked="Confirm public premises")
 fail = {"patch": False, "get": False, "empty": False}
 headers = {"Access-Control-Allow-Origin":"*", "Access-Control-Allow-Methods":"GET,POST,PATCH,OPTIONS", "Access-Control-Allow-Headers":"*", "Content-Type":"application/json"}
@@ -37,9 +39,14 @@ def respond(route):
         result={"access_token":"fixture-only-token"}
     elif path=="/auth/v1/logout":
         result={}
+    elif path=="/rest/v1/rpc/advert_rules":
+        if req.post_data_json:
+            edits.append(req.post_data_json)
+            limits[1].update(miles=8,places=6)
+        result=limits
     elif path=="/rest/v1/rpc/trade_dashboard":
         result={"applications":[bakery], "limits":[]}
-    elif path=="/rest/v1/rpc/confirm_bakery_pin":
+    elif path=="/rest/v1/rpc/confirm_local_pin":
         assert req.headers.get("authorization")=="Bearer fixture-only-token"
         pins.append(req.post_data_json)
         bakery["blocked"]=None
@@ -87,6 +94,16 @@ with sync_playwright() as p:
     except AssertionError:
         print("Fixture diagnostics:", errors, requests, page.locator("#status").text_content(), page.locator("#feedback-status").text_content())
         raise
+    expect(page.locator("#rule-radius")).to_have_value("0.5")
+    page.locator("#rule-name").select_option(index=1)
+    expect(page.locator("#rule-radius")).to_have_value("10")
+    page.locator("#rule-radius").fill("8")
+    page.locator("#rule-count").fill("6")
+    page.once("dialog",lambda d:d.accept())
+    page.locator("#rules button").click()
+    expect(page.locator("#status")).to_contain_text("Category limit saved")
+    assert edits==[dict(p_trade="hairdresser",p_kind="mobile",p_miles=8,p_places=6)]
+    expect(page.locator("#rule-radius")).to_have_value("8")
     pin=page.locator("#waiting fieldset")
     expect(pin).to_be_visible()
     expect(page.locator("#waiting option[value=approved]")).to_have_count(0)

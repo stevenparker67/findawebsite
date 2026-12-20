@@ -90,7 +90,7 @@ a { color: #15803d; }
 
 <label for="business-category">Business category</label>
 <input id="business-category" list="category-suggestions" maxlength="100" type="text" placeholder="e.g. Gifts, Plumbing, Bowls club" required>
-<datalist id="category-suggestions"><option value="Gifts"></option><option value="Plumbing"></option><option value="Bakery"></option><option value="Gym"></option><option value="Personal trainer"></option><option value="Swimming club"></option><option value="Football club"></option><option value="Golf club"></option><option value="Bowls club"></option><option value="Tennis coach"></option><option value="Cricket club"></option><option value="Rugby club"></option><option value="Boxing"></option><option value="Martial arts"></option><option value="Yoga"></option><option value="Pilates"></option><option value="Sports club"></option></datalist>
+<datalist id="category-suggestions"><option value="Gifts"></option><option value="Plumbing"></option><option value="Bakery"></option><option value="Gym"></option><option value="Personal trainer"></option><option value="Swimming club"></option><option value="Football club"></option><option value="Golf club"></option><option value="Bowls club"></option><option value="Tennis coach"></option><option value="Cricket club"></option><option value="Rugby club"></option><option value="Boxing"></option><option value="Martial arts"></option><option value="Yoga"></option><option value="Pilates"></option><option value="Sports club"></option><option value="Beauty salon"></option><option value="Butcher"></option><option value="Cafe"></option><option value="Catering"></option><option value="Charity shop"></option><option value="Cleaning"></option><option value="Convenience store"></option><option value="Dog groomer"></option><option value="Dry cleaner"></option><option value="Electrician"></option><option value="Fish and chips"></option><option value="Fishmonger"></option><option value="Florist"></option><option value="Gardening"></option><option value="Greengrocer"></option><option value="Grocery"></option><option value="Hairdresser"></option><option value="Hardware shop"></option><option value="Laundrette"></option><option value="Mechanic"></option><option value="Mini supermarket"></option><option value="Newsagent"></option><option value="Off licence"></option><option value="Pet shop"></option><option value="Pharmacy"></option><option value="Post office"></option><option value="Sandwich shop"></option><option value="Shoe repair"></option><option value="Takeaway"></option><option value="Tyres"></option></datalist>
 
 <label for="business-type">Business type</label>
 <select id="business-type" required style="width:100%;padding:12px;margin-top:8px;">
@@ -133,8 +133,8 @@ a { color: #15803d; }
 
 <aside style="margin:16px 0;padding:14px;background:#eff6ff;border-radius:10px">
 <strong>Local advertising places</strong>
-<p>For bakery shops, we check the public shop location and start with five places within one straight-line mile, even across town boundaries. For other trades we start with five places per trade in each town. Active listings and applications under review count towards the limit. We may increase it locally.</p>
-<p>Mobile bakeries have a separate town quota. Mobile services need room in every town we match to their coverage. If an area is full, submitting joins the free waiting list. No checkout or charge while waiting. We’ll contact you if a place opens. Approval is still required.</p>
+<p>Some shops have local advertising limits based on straight-line distance from their public premises, including across town boundaries. The distance and number of places depend on the category. Other shops use town limits.</p>
+<p>Mobile services need room in each town covered. Some also have a distance check from a public landmark in their main service area. Never send a home address. We check locations before reserving places. If an area is full, you can wait for free. Approval is still required.</p>
 <p>Online-only businesses are outside the town limit. The separate founding offer is limited to 50 verified businesses per main location.</p>
 </aside>
 <p>We use your details to review and manage your application. Read our <a href="privacy.html">privacy policy</a> before applying. Your business email stays private unless you choose to include it in public listing text.</p>
@@ -356,11 +356,11 @@ async function sendApplication(){
     }
     const state=await response.json();
     if(state!=='received'&&state!=='waiting')throw Error('Unknown registration result');
-    const physicalReceipt=JSON.parse(pendingApplication.body).p_data.business_type==="physical";
+    const localReceipt=JSON.parse(pendingApplication.body).p_data.business_type!=="online";
     finishApplication();
     form.reset();
     message.textContent=state==='waiting'?
-      (physicalReceipt?'We’ve received your application for location or availability checks. If places are full, you’re on the free waiting list. No payment has been taken. Please don’t apply again.':
+      (localReceipt?'We’ve received your application for location or availability checks. If places are full, you’re on the free waiting list. No payment has been taken. Please don’t apply again.':
       'You’re on the free waiting list. No payment has been taken. We’ll contact you if a place becomes available. Please don’t apply again.'):
       guest?'Your application for '+guest[1]+' months free is awaiting approval.':
         'Your Founding Business application has been received and is awaiting approval.';

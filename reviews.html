@@ -67,7 +67,16 @@ button:disabled{opacity:.6}
 <div id="notices"></div>
 </details>
 <h2>Local advertising limits</h2>
-<p>Physical bakeries start with five places within one straight-line mile of each new shop, including across town boundaries. A town increase changes the threshold for new bakery applicants in that town and its separate mobile bakery quota. Other trades use town limits. A mobile business counts once in each matched town. Active listings and pending reservations use places. The 50 founding places per main location are separate.</p>
+<p>Choose a category to adjust its UK-wide advertising limit. Shops use straight-line miles from each public entrance. Mobile services use a public centre in their main service area and must also have space in every declared town. Existing reservations stay in place. Essential map results and founding places are separate.</p>
+<form id="rules">
+<label>Category and service type<select id="rule-name" required style="width:100%"></select></label>
+<label>Radius in miles<input id="rule-radius" type="number" min="0.1" max="100" step="0.01" required></label>
+<label>Advertising places<input id="rule-count" type="number" min="1" max="500" step="1" required></label>
+<button disabled>Save category limit</button>
+<p role="status" id="rule-message"></p>
+</form>
+<h3>Town increases</h3>
+<p>For other trades the standard limit is five per town. A higher town limit overrides a lower category limit for that town. Town totals combine shops and mobile services and cannot tell you how many spaces are left near a particular shop.</p>
 <form id="capacity">
 <label>Town or city<input id="cap-town" required maxlength="100" placeholder="Dartford"></label>
 <label>Trade<input id="cap-trade" required maxlength="100" placeholder="Catering"></label>
@@ -157,6 +166,11 @@ function pinReview(el,row){
  <a hidden target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">Check this pin on Google Maps</a>
  <label><input type="checkbox" required> I verified this public shop location. It may appear on the map after approval.</label>
  <button>Save pin and check places</button><p role="status"></p></fieldset>`;
+ if(row.business_type==='mobile'){
+  pin.querySelector('legend').textContent='Verify service area';
+  pin.querySelector('p').textContent='Use a public landmark in the centre of the main town served. Never use a home address. This point stays private.';
+  pin.querySelector('[type=checkbox]').parentElement.lastChild.textContent=' I checked this public service centre. It will stay off the listing.';
+ }
  const lat=pin.elements.lat,lon=pin.elements.lon,link=pin.querySelector('a');
  const button=pin.querySelector('button'),msg=pin.querySelector('[role=status]');
  function changed(){
@@ -173,7 +187,7 @@ function pinReview(el,row){
   const seq=version;
   pin.querySelector('fieldset').disabled=true;
   try{
-   const result=await api('/rest/v1/rpc/confirm_bakery_pin',{p_bid:row.id,p_lat:lat.valueAsNumber,p_lon:lon.valueAsNumber});
+   const result=await api('/rest/v1/rpc/confirm_local_pin',{p_bid:row.id,p_lat:lat.valueAsNumber,p_lon:lon.valueAsNumber});
    if(seq!==version)return;
    await loadReviews();
    if(token&&version===seq+1)notice.textContent=row.business_name+' — '+result;
@@ -201,7 +215,7 @@ function application(row){
   form.querySelector('option[value=approved]').remove();
   form.querySelectorAll('input[type=checkbox]').forEach(input=>input.parentElement.remove());
   type.textContent=row.blocked?'Waiting · no checkout':'Reserved · awaiting payment';
-  if(row.blocked==='Confirm public premises'&&row.business_type==='physical'&&row.trade==='bakery'){
+  if((row.blocked==='Confirm public premises'&&row.business_type==='physical')||(row.blocked==='Confirm service centre'&&row.business_type==='mobile')){
    type.textContent='Location check needed before reserving a place';
    pinReview(el,row);
   }else if(row.blocked){
@@ -268,9 +282,7 @@ cap.onsubmit=async event=>{
   const data=await api('/rest/v1/rpc/trade_dashboard',{p_town:town,p_trade:trade,p_limit:null});
   if(seq!==capVersion)return;
   checked=data;
-  capInfo.textContent=data.trade==='bakery'?
-    data.town+' — '+data.places+' per one-mile shop area and '+data.places+' mobile places per town. '+data.taken+' total reservations across both groups. '+data.waiting+' awaiting checks or space.':
-    data.town+' · '+data.trade+' — '+data.taken+' of '+data.places+' places in use. '+data.waiting+' waiting across this area.';
+  capInfo.textContent=data.town+' · '+data.trade+' — '+data.taken+' total reservations, '+data.waiting+' awaiting checks or space. Town setting '+data.places+'. See category rules above for distance limits.';
   total.min=String(data.places+1);total.value=total.min;panel.hidden=false;
  }catch{if(seq===capVersion)capInfo.textContent='Could not check places. Sign in again.';}
 };
@@ -516,13 +528,54 @@ function clearSession(){
  version++;token='';main.hidden=true;login.hidden=false;login.reset();
  byId('applications').replaceChildren();clearFeedback();notice.textContent='';
 }
+const ruleForm=byId('rules'), ruleName=byId('rule-name'),radiusField=byId('rule-radius'),placesField=byId('rule-count'),ruleMsg=byId('rule-message');
+let rules=[];
+function showRule(){
+ const r=rules[ruleName.selectedIndex];
+ radiusField.value=r?.miles??'';
+ placesField.value=r?.places??'';
+ ruleMsg.textContent='';
+ ruleForm.querySelector('button').disabled=!r;
+}
+ruleName.onchange=showRule;
+async function fetchRules(current){
+ const previous=ruleName.value;
+ rules=[];ruleName.replaceChildren();showRule();
+ try{
+  const list=await api('/rest/v1/rpc/advert_rules',{});
+  if(version!==current)return;
+  rules=list;
+  for(const r of list){
+   const label=(r.kind==='physical'?'Shop':'Mobile')+' · '+r.trade;
+   ruleName.add(new Option(label,label));
+  }
+  if(previous)ruleName.value=previous;
+  showRule();
+ }catch{if(version===current)ruleMsg.textContent='Unable to load category limits. Refresh reviews.';}
+}
+ruleForm.onsubmit=async e=>{
+ e.preventDefault();
+ const r=rules[ruleName.selectedIndex],seq=version;
+ if(!r||!ruleForm.reportValidity())return;
+ const n=placesField.valueAsNumber,m=radiusField.valueAsNumber;
+ if(!confirm('Save '+ruleName.value+' across the UK at '+n+' places within '+m+' miles? Waiting applications may move up.'))return;
+ ruleForm.querySelector('button').disabled=true;
+ ruleName.disabled=true;
+ try{
+  await api('/rest/v1/rpc/advert_rules',{p_trade:r.trade,p_kind:r.kind,p_miles:m,p_places:n});
+  if(seq!==version)return;
+  await loadReviews();
+  if(token&&version===seq+1)notice.textContent='Category limit saved. Waiting list refreshed.';
+ }catch{if(seq===version)ruleMsg.textContent='Save unconfirmed. Refresh reviews to check.';}
+ finally{ruleName.disabled=false;}
+};
 async function loadReviews(){
  const current=++version;
  notice.textContent='Loading reviews…';
  try{
   const queue=await api('/rest/v1/rpc/trade_dashboard',{});
   if(current!==version)return;
-  const rows=queue.applications;
+  const rows=queue.applications;fetchRules(current);
   byId('waiting').textContent=rows.some(r=>r.blocked)?'':'Nobody waiting.';
   byId('raised').textContent=queue.limits.map(r=>r.town+' · '+r.trade+' — '+r.places).join('\n')||'No increases yet.';
   byId('applications').textContent=rows.some(r=>!r.blocked)?'':'No applications awaiting review here.';
