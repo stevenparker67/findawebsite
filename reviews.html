@@ -23,6 +23,12 @@ button:disabled{opacity:.6}
 <button>Sign in</button></form>
 <p role="status" id="status"></p>
 <main hidden><button id="logout">Sign out</button>
+<details id="discovery-panel" style="margin:16px 0;padding:14px;background:white;color:#102c42;border-radius:12px">
+<summary style="cursor:pointer;font-weight:700">How people found us · Last 30 days</summary>
+<p>Opted-in visits and saved applications, including waiting list entries. Visits count tabs, not unique people. A source may be missing, self-reported by a link or affected by automated traffic.</p>
+<div id="source-results" aria-live="polite"></div>
+<p>To measure a QR code, use <strong style="overflow-wrap:anywhere">https://findukbusiness.co.uk/?utm_source=qr</strong> as its destination.</p>
+</details>
 <button id="refresh">Refresh reviews</button>
 <details id="invitations" style="margin:1rem 0">
 <summary style="cursor:pointer;font-weight:700;font-size:1.2rem">Invite a friend</summary>
@@ -101,6 +107,35 @@ const databaseKey = "sb_publishable_95QFqDHmEn2tDFscVXnIUA_vk2GzmaA";
 const byId=id=>document.getElementById(id);
 const main=document.querySelector('main'),login=byId('login'),notice=byId('status');
 let token='',version=0;
+async function loadSources(){
+ const target=byId('source-results'),v=version;
+ const labels={"google":"Google","bing":"Bing","facebook":"Facebook","instagram":"Instagram","linkedin":"LinkedIn","tiktok":"TikTok","x":"X","youtube":"YouTube","whatsapp":"WhatsApp","chatgpt":"ChatGPT","github":"GitHub","email":"Email","qr":"QR code","other":"Other websites","unknown":"Direct or unknown"};
+ target.textContent='Loading source counts…';
+ try{
+  const rows=await api('/rest/v1/rpc/discovery_report',{});
+  if(v!==version)return;
+  if(!rows.length){target.textContent='No opted-in visits or applications recorded in the last 30 days.';return}
+  const t=document.createElement('table');
+  t.style.cssText='width:100%;border-collapse:collapse;font-size:clamp(13px,3.4vw,16px);overflow-wrap:anywhere';
+  function line(values,head=false){
+   const r=t.insertRow();
+   values.forEach((value,i)=>{
+    const cell=document.createElement(head?'th':'td');
+    cell.textContent=value;
+    cell.style.cssText='border-bottom:1px solid #c7dcd9;padding:9px 2px;text-align:'+(i?'right':'left');
+    r.append(cell);
+   });
+  }
+  line(['Source','Visits','Applications'],true);
+  let visits=0,apps=0;
+  for(const row of rows){
+   line([labels[row.channel]||'Unknown',row.visits,row.applications]);
+   visits+=Number(row.visits);apps+=Number(row.applications);
+  }
+  line(['Total',visits,apps],true);
+  target.replaceChildren(t);
+ }catch{if(v===version)target.textContent='Source counts unavailable. Refresh reviews to try again.'}
+}
 async function api(path,data){
  const headers={apikey:databaseKey,'Content-Type':'application/json'};
  if(token)headers.Authorization='Bearer '+token;
@@ -417,6 +452,7 @@ function clearSession(){
  clearReminders();
  resetManagement();
  clearCheck();cap.reset();byId('waiting').replaceChildren();byId('raised').replaceChildren();
+ byId('source-results').replaceChildren();byId('discovery-panel').open=false;
  version++;token='';main.hidden=true;login.hidden=false;login.reset();
  byId('applications').replaceChildren();byId('reports').replaceChildren();notice.textContent='';
 }
@@ -433,7 +469,7 @@ async function loadReviews(){
   byId('reports').textContent=reports.length?'':'No feedback yet.';
   rows.forEach(application);
   reports.forEach(row=>card('reports',row.town+' · '+row.topic+' · '+row.outcome,new Date(row.created_at).toLocaleString('en-GB')+'\n'+row.comments));
-  main.hidden=false;login.hidden=true;notice.textContent='';
+  main.hidden=false;login.hidden=true;notice.textContent='';loadSources();
   clearReminders();loadReminders();resetManagement();if(management.open)loadListings();
  }catch{
   if(current!==version)return;
