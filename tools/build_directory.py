@@ -26,7 +26,7 @@ def copy(name):
     dest.parent.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(src, dest)
 
-for name in ["beta.html","privacy.html","terms.html","report.html","service-areas.js","listing-photo.js","index.html","register.html","reviews.html","uk-town-centres.json","data/london-amenities.json"]:
+for name in ["beta.html","privacy.html","terms.html","report.html","service-areas.js","discovery.js","listing-photo.js","index.html","register.html","reviews.html","uk-town-centres.json","data/london-amenities.json"]:
     copy(name)
 
 # Only the reviewed page scripts may run on pages that handle private data.
@@ -65,7 +65,7 @@ for page in ('index.html', 'register.html', 'beta.html', 'privacy.html', 'terms.
     sources = [f"'{script_digest(code.encode())}'" for code in inline]
     # Only allow the specific local scripts shipped in this build.
     for asset in re.findall(r'<script src="([a-z0-9-]+\.js)\?v=1">', html):
-        if asset not in ('service-areas.js', 'listing-photo.js'):
+        if asset not in ('service-areas.js', 'listing-photo.js', 'discovery.js'):
             raise ValueError(f'Unexpected script {asset} on {page}')
         digest = script_digest((out / asset).read_bytes())
         sources.append(f"'{digest}'")
