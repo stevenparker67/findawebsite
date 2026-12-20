@@ -73,6 +73,8 @@ with sync_playwright() as pl:
     expect(submit).to_have_text("Apply for 3 months free")
     fill();submit.click();expect(msg).to_contain_text("couldn’t confirm")
     submit.click();expect(msg).to_contain_text("free waiting list")
+    expect(msg).to_contain_text("location or availability checks")
+    expect(msg).to_contain_text("No payment has been taken")
     assert calls[-1]==calls[-2] and json.loads(calls[-1])["p_plan"]=="guest3"
     assert len(saved)==3
     assert not errs,errs

@@ -2,7 +2,7 @@ name: Verify safe application retries
 on:
   push:
     branches: [stage-launch-batch]
-    paths: ['staging/registration-retry.sql','staging/registration-retry.test.sql','tests/registration-retry-browser.py','.github/workflows/registration-retry.yml']
+    paths: ['register.html','staging/registration-retry.sql','staging/registration-retry.test.sql','tests/registration-retry-browser.py','.github/workflows/registration-retry.yml']
   workflow_dispatch:
 permissions:
   contents: read
