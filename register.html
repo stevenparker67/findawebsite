@@ -296,6 +296,16 @@ form.addEventListener("submit", async function(event) {
     ...(guest?{invite:guest[2]}:{})
   };
 
+  if (isMobile() && window.serviceAreas) {
+    const regions = business.location.split(',').map(v=>v.trim()).filter(v=>
+      window.serviceAreas.names.some(n=>window.serviceAreas.clean(n)===window.serviceAreas.clean(v)));
+    if (regions.length && !window.confirm('Do you serve every town in these areas?\n\n' + regions.join(', ') +
+      '\n\nEach area counts towards local limits. If you only serve a few towns, tap Cancel and list the towns instead.')) {
+      extra.focus();
+      message.textContent = 'Check your service areas before submitting. Nothing has been sent.';
+      return;
+    }
+  }
   if (photo.data) business.photo_jpeg = photo.data;
   const activeControls = [...form.querySelectorAll("input, select, textarea, button")].filter(el => !el.disabled);
   activeControls.forEach(el => el.disabled = true);
@@ -315,6 +325,10 @@ form.addEventListener("submit", async function(event) {
       }
     );
 
+    if (response.status === 429) {
+      message.textContent = 'Too many similar applications. This one was not saved. Wait 10 minutes before trying again. For multiple areas, use one application per business.';
+      return;
+    }
     if (!response.ok) {
       if(guest && response.status===400 && (await response.clone().json().catch(()=>({}))).message==='Invalid or expired invitation'){
         message.textContent='This invitation is invalid, expired or already used. Check with the person who invited you.';
