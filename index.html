@@ -102,7 +102,7 @@ footer {
     <button type="button" id="use-location" style="background:white;color:#183047;border:1px solid #ccd5df;">Show distance from my location</button>
     <button type="button" id="clear-location" hidden style="background:white;color:#183047;border:1px solid #ccd5df;">Clear my location</button>
     <p id="distance-status" role="status"></p>
-<label for="nearby-radius" style="display:block;text-align:left;">Distance to public premises</label><select id="nearby-radius" disabled style="width:100%;padding:12px;"><option value="">Any distance</option><option value="0.5">Within half a mile</option><option value="1">Within 1 mile</option><option value="5">Within 5 miles</option><option value="10">Within 10 miles</option><option value="25">Within 25 miles</option><option value="50">Within 50 miles</option></select><p style="font-size:13px;">Distances are approximate straight-line distances, not journey lengths. With your location, public premises appear nearest first. Mobile services match listed towns and supported regions. Try a town and county for shared names, e.g. Ashford, Kent. Coverage is incomplete; online businesses remain nationwide.</p>
+<label for="nearby-radius" style="display:block;text-align:left;">Distance to public premises</label><select id="nearby-radius" disabled style="width:100%;padding:12px;"><option value="">Any distance</option><option value="nearby">Nearby first · widen if needed</option><option value="0.5">Within half a mile</option><option value="1">Within 1 mile</option><option value="2">Within 2 miles</option><option value="5">Within 5 miles</option><option value="10">Within 10 miles</option><option value="25">Within 25 miles</option><option value="50">Within 50 miles</option></select><p style="font-size:13px;">Distances are approximate straight-line distances, not journey lengths. “Nearby first” searches across town boundaries from your location. Enter your town for mobile services, e.g. Ashford, Kent. Online businesses remain nationwide.</p>
     <label style="display:block;text-align:left;"><input id="only-24" type="checkbox" style="width:auto;"> 24-hour services only</label>
     <button id="search-directory">Search businesses</button>
     <button type="button" style="background:white;color:#183047;border:1px solid #ccd5df;" id="reset-directory">Clear search</button>
@@ -118,6 +118,7 @@ footer {
     <button type="button" id="clear-favourites" hidden>Clear all favourites on this device</button>
     <button type="button" id="remove-unavailable" hidden>Remove unavailable favourites</button>
   </div>
+  <p id="nearby-note" hidden style="color:#23445e;line-height:1.5"></p>
   <p id="result-count" role="status" style="color:#526477;"></p>
   <div id="results"></div>
 </section>
@@ -816,7 +817,11 @@ async function searchBusinesses(favouriteMode=false) {
   document.getElementById("results").replaceChildren();
   document.getElementById("results").setAttribute("aria-busy", "true");
 
-  const radius = Number(document.getElementById("nearby-radius").value);
+  const note=document.getElementById("nearby-note");
+  note.hidden=true;note.textContent="";
+  const choice=document.getElementById("nearby-radius").value;
+  const nearby=!savedOnly && !!visitorPosition && choice==="nearby";
+  const radius=Number(choice)||0;
   const only24 = document.getElementById("only-24").checked;
   const normalizeSearch = value => String(value || "").toLowerCase().replace(/[-–—]/g, " ").replace(/\s+/g, " ").trim();
   const keyword = normalizeSearch(document.getElementById("keyword").value);
@@ -841,7 +846,7 @@ const covers = window.serviceAreas?.matcher(location) ||
     document.getElementById("map-status").textContent = "Business locations could not be loaded.";
     return;
   }
-  const matches = (data || []).map(b => ({
+  let matches = (data || []).map(b => ({
   ...b,
   name: b.business_name,
   image: b.image_url,
@@ -853,8 +858,32 @@ const covers = window.serviceAreas?.matcher(location) ||
     (selectedCategory === 'sports' ? sportMatches(b) : selectedCategory === "online-only" ? isOnlineBusiness(b) : !selectedCategory || selectedCategory.split("|").some(term => normalizeSearch(b.category + " " + b.description + " " + b.name).includes(normalizeSearch(term)))) &&
     (!selectedShopping || selectedShopping.split("|").some(term => (b.category + " " + b.description).toLowerCase().includes(term))) &&
     (!selectedMotoring || selectedMotoring.split("|").some(term => normalizeSearch(b.category + " " + b.description + " " + b.name).includes(normalizeSearch(term)))) &&
-    (!location || isOnlineBusiness(b) || (b.business_type === "mobile" ? covers(b.location) : b.location.toLowerCase().includes(location)))
+    (nearby && b.business_type==="physical" ? true :
+     nearby && b.business_type==="mobile" ? !!location && covers(b.location) :
+     !location || isOnlineBusiness(b) || (b.business_type === "mobile" ? covers(b.location) : b.location.toLowerCase().includes(location)))
   );
+
+  // This optional customer filter never changes advertiser eligibility.
+  if(nearby){
+    const start= /\b(garages?|dentists?|mechanics?)\b/.test(keyword)?5:
+      /\b(hairdressers?|barbers?|takeaways?)\b/.test(keyword)?2:1;
+    const distances=new Map();
+    for(const b of matches){
+      if(b.business_type==="physical" && Number.isFinite(b.map_latitude) &&
+         Number.isFinite(b.map_longitude) && Math.abs(b.map_latitude)<=90 && Math.abs(b.map_longitude)<=180)
+        distances.set(b,distanceMiles(b.map_latitude,b.map_longitude));
+    }
+    const nearest=[...distances.values()].reduce((min,d)=>Math.min(min,d),Infinity);
+    const limit=[1,2,5,10,25].find(n=>n>=start && nearest<=n);
+    matches=matches.filter(b=>isOnlineBusiness(b)||b.business_type==="mobile"||
+      (limit!==undefined && distances.get(b)<=limit));
+    const miles=n=>n+(n===1?" mile":" miles");
+    const message=limit===undefined?"No matching mapped premises within 25 miles. Try Any distance.":
+      limit===start?"Showing premises within "+miles(limit)+" of you.":
+      "No matching mapped premises within "+miles(start)+". Widened to "+miles(limit)+" from you.";
+    note.textContent=message+" "+(location?"Mobile services match your entered area.":"Enter your town to include mobile services.");
+    note.hidden=false;
+  }
 
   if(savedOnly){
     const available=new Set(matches.map(b=>String(b.id).toLowerCase()));
