@@ -63,6 +63,7 @@ button {
 #photo-status { font-weight:bold; line-height:1.45; }
 a { color: #15803d; }
 </style>
+<script defer src="discovery.js?v=1"></script>
 </head>
 <body>
 <header>
@@ -331,7 +332,7 @@ form.addEventListener("submit", async function(event) {
           "Content-Type": "application/json",
           "Accept": "application/json"
         },
-        body: JSON.stringify({p_data:business,p_plan:plan})
+        body: JSON.stringify({p_data:{...business,discovery_source:window.findUKDiscovery?.()},p_plan:plan})
       }
     );
 
