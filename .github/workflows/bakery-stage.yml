@@ -1,4 +1,4 @@
-name: Local bakery queue and nearby search
+name: Local category limits and nearby search
 on:
   push:
     branches: [stage-launch-batch]

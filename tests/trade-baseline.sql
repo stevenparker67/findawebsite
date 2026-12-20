@@ -115,3 +115,23 @@ begin
  return jsonb_build_object('applications',pending,'limits',limits);
 end$function$
 ;
+CREATE OR REPLACE FUNCTION private.trade_key(s text)
+ RETURNS text
+ LANGUAGE sql
+ IMMUTABLE
+ SET search_path TO ''
+AS $function$
+ select case
+ when v ~ '\m(catering|caterers?|caterer)\M' then 'catering'
+ when v ~ '\m(plumbing|plumbers?)\M' then 'plumbing'
+ when v ~ '\m(electricians?|electrical)\M' then 'electrician'
+ when v ~ '\m(baker(y|ies|s)?)\M' then 'bakery'
+ when v ~ '\m(mechanics?|car repairs?|vehicle repairs?)\M' then 'mechanic'
+ when v ~ '\m(tyres?|tyre fitting)\M' then 'tyres'
+ when v ~ '\m(hairdressers?|hairdressing|hair salons?|hair stylists?)\M' then 'hairdresser'
+ when v ~ '\m(cleaners?|cleaning)\M' then 'cleaning'
+ when v ~ '\m(roofers?|roofing)\M' then 'roofing'
+ when v ~ '\m(gardeners?|gardening)\M' then 'gardening'
+ else v end from (select btrim(regexp_replace(lower(normalize(s,NFKC)),'[^[:alnum:]]+',' ','g')) v) a
+$function$
+;
