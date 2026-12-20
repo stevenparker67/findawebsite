@@ -102,7 +102,7 @@ footer {
     <button type="button" id="use-location" style="background:white;color:#183047;border:1px solid #ccd5df;">Show distance from my location</button>
     <button type="button" id="clear-location" hidden style="background:white;color:#183047;border:1px solid #ccd5df;">Clear my location</button>
     <p id="distance-status" role="status"></p>
-<label for="nearby-radius" style="display:block;text-align:left;">Distance to public premises</label><select id="nearby-radius" disabled style="width:100%;padding:12px;"><option value="">Any distance</option><option value="nearby">Nearby first · widen if needed</option><option value="0.5">Within half a mile</option><option value="1">Within 1 mile</option><option value="2">Within 2 miles</option><option value="5">Within 5 miles</option><option value="10">Within 10 miles</option><option value="25">Within 25 miles</option><option value="50">Within 50 miles</option></select><p style="font-size:13px;">Distances are approximate straight-line distances, not journey lengths. “Nearby first” searches across town boundaries from your location. Enter your town for mobile services, e.g. Ashford, Kent. Online businesses remain nationwide.</p>
+<label for="nearby-radius" style="display:block;text-align:left;">Distance to public premises</label><select id="nearby-radius" disabled style="width:100%;padding:12px;"><option value="">Any distance</option><option value="nearby">Nearby first · widen if needed</option><option value="0.5">Within half a mile</option><option value="1">Within 1 mile</option><option value="2">Within 2 miles</option><option value="5">Within 5 miles</option><option value="10">Within 10 miles</option><option value="25">Within 25 miles</option><option value="50">Within 50 miles</option></select><p style="font-size:13px;">Distances are approximate straight-line distances, not journey lengths. “Nearby first” and fixed distances include shops across town boundaries. Choose “Any distance” to filter shops by the town you enter. Enter your town for mobile services, e.g. Ashford, Kent. Online businesses remain nationwide.</p>
     <label style="display:block;text-align:left;"><input id="only-24" type="checkbox" style="width:auto;"> 24-hour services only</label>
     <button id="search-directory">Search businesses</button>
     <button type="button" style="background:white;color:#183047;border:1px solid #ccd5df;" id="reset-directory">Clear search</button>
@@ -858,7 +858,7 @@ const covers = window.serviceAreas?.matcher(location) ||
     (selectedCategory === 'sports' ? sportMatches(b) : selectedCategory === "online-only" ? isOnlineBusiness(b) : !selectedCategory || selectedCategory.split("|").some(term => normalizeSearch(b.category + " " + b.description + " " + b.name).includes(normalizeSearch(term)))) &&
     (!selectedShopping || selectedShopping.split("|").some(term => (b.category + " " + b.description).toLowerCase().includes(term))) &&
     (!selectedMotoring || selectedMotoring.split("|").some(term => normalizeSearch(b.category + " " + b.description + " " + b.name).includes(normalizeSearch(term)))) &&
-    (nearby && b.business_type==="physical" ? true :
+    ((nearby || (visitorPosition && radius > 0)) && b.business_type==="physical" ? true :
      nearby && b.business_type==="mobile" ? !!location && covers(b.location) :
      !location || isOnlineBusiness(b) || (b.business_type === "mobile" ? covers(b.location) : b.location.toLowerCase().includes(location)))
   );

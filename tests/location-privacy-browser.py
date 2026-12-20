@@ -22,8 +22,8 @@ window.qaRespond=(i,latitude,longitude)=>window.qaGeo[i].ok({coords:{latitude,lo
 window.qaReject=i=>window.qaGeo[i].fail({code:1});
 window.qaQueries=0;
 const qaRows=[
- {id:'70000000-0000-4000-8000-000000000001',business_name:'Far Bakery',website:'https://example.org',category:'Bakery',location:'Fixture Town',description:'Fixture',business_type:'physical',map_latitude:51.55,map_longitude:0},
- {id:'70000000-0000-4000-8000-000000000002',business_name:'Near Bakery',website:'https://example.org',category:'Bakery',location:'Fixture Town',description:'Fixture',business_type:'physical',map_latitude:51.504,map_longitude:0},
+ {id:'70000000-0000-4000-8000-000000000001',business_name:'Far Bakery',website:'https://example.org',category:'Bakery',location:'Orpington',description:'Fixture',business_type:'physical',map_latitude:51.55,map_longitude:0},
+ {id:'70000000-0000-4000-8000-000000000002',business_name:'Near Bakery',website:'https://example.org',category:'Bakery',location:'Petts Wood',description:'Fixture',business_type:'physical',map_latitude:51.504,map_longitude:0},
  {id:'70000000-0000-4000-8000-000000000003',business_name:'Online Bakery',website:'https://example.org',category:'Bakery',location:'UK Online',description:'Fixture',business_type:'online'}
 ];
 window.supabase={createClient:()=>({from:()=>({select:()=>{
@@ -65,8 +65,16 @@ with sync_playwright() as pl:
     use.click();p.evaluate("window.qaRespond(1,51.5,0)")
     expect(radius).to_be_enabled()
     expect(p.locator("#results .business h3").first).to_have_text("Near Bakery")
+    p.fill("#location","Orpington")
+    p.click("#search-directory")
+    expect(p.locator("#results")).not_to_contain_text("Near Bakery")
+    expect(p.locator("#results")).to_contain_text("Far Bakery")
+    radius.select_option("5")
+    expect(p.locator("#results .business h3").first).to_have_text("Near Bakery")
+    expect(p.locator("#results")).to_contain_text("Far Bakery")
     radius.select_option("0.5");expect(count).to_have_text("2 matching businesses")
     expect(p.locator("#results")).not_to_contain_text("Far Bakery")
+    expect(p.locator("#results")).to_contain_text("Near Bakery")
     radius.select_option("nearby")
     expect(p.locator("#nearby-note")).to_contain_text("within 1 mile")
     expect(count).to_have_text("2 matching businesses")

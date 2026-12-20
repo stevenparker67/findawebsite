@@ -51,3 +51,13 @@ test('barber and garage keyword starting distances',async()=>{
  assert.deepEqual(r.ids,['a','b']);assert.match(r.note,new RegExp('within '+miles+' miles'));
  }
 });
+test('fixed mileage crosses town borders, stays exact and respects service areas',async()=>{
+ const rows=[shop('far',2),shop('near',.4,'Petts Wood'),mobile,online];
+ for(const [choice,want] of [['0.5',['near']],['1',['near']],['5',['near','far']]]){
+  const {ids}=await run(rows,{choice});
+  assert.deepEqual(ids.filter(id=>!['van','web'].includes(id)),want);
+  assert.ok(ids.includes('web'));
+ }
+ assert.deepEqual((await run(rows.slice(0,2),{choice:''})).ids,['far']);
+ assert.deepEqual((await run([mobile],{choice:'5',town:'Leeds'})).ids,[]);
+});
