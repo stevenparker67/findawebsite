@@ -20,7 +20,9 @@ button:disabled{opacity:.6}
 <form id="login"><h2>Administrator sign-in</h2>
 <label for="email">Email</label><input type="email" id="email" required autocomplete="username">
 <label for="password">Password</label><input type="password" id="password" required autocomplete="current-password">
-<button>Sign in</button></form>
+<button>Sign in</button></fieldset>
+<p id="message" role="status"></p>
+</form>
 <p role="status" id="status"></p>
 <main hidden><button id="logout">Sign out</button>
 <details id="discovery-panel" style="margin:16px 0;padding:14px;background:white;color:#102c42;border-radius:12px">
@@ -190,6 +192,13 @@ function application(row){
  type.textContent=months?'Friend · '+months+' months free · separate from founding places':founding?'Founding Business · 12 months free':'Paid listing · no free allocation';
  el.append(type);
  form.querySelector('option[value=approved]').textContent=approval;
+ if(months || founding){
+  const label=document.createElement('label'), check=document.createElement('input');
+  check.type='checkbox';
+  check.name='independent';
+  label.append(check,' Verified a small, independent UK business. Checked ownership, related listings, coverage and referral links. No large company, corporate group or national referral network.');
+  form.elements.listing.parentElement.after(label);
+ }
  const unpaid=!months && !founding && row.payment_status!=='paid';
  const info=document.createElement('p');
  info.textContent=[row.trade,months?'Invitation':row.plan,row.created_at?new Date(row.created_at).toLocaleDateString('en-GB'):''].filter(Boolean).join(' · ');
@@ -238,11 +247,15 @@ function application(row){
   if(button.disabled)return;
   if(!reason){msg.textContent='Enter a reason.';return;}
   if(decision==='approved'&&!checks.every(Boolean)){msg.textContent='Complete all three checks before approval.';return;}
+  if(decision==='approved' && (months||founding) && !values.has('independent')){
+   msg.textContent='Verify eligibility for free advertising before approval. Leave uncertain cases pending.';
+   return;
+  }
   if(decision==='approved' && photoChecked && (photoChecked.disabled||!photoChecked.checked)){msg.textContent='View and check the photo before approving.';return;}
   if(!confirm((decision==='approved'?approval+' for ':'Reject ')+row.business_name+'?'))return;
   button.disabled=true;
   try{
-   await api('/rest/v1/rpc/review_business',{p_id:row.id,p_decision:decision,p_reason:reason,p_identity:checks[0],p_contact:checks[1],p_listing:checks[2]});
+   await api('/rest/v1/rpc/review_business',{p_id:row.id,p_decision:decision,p_reason:reason,p_identity:checks[0],p_contact:checks[1],p_listing:checks[2],p_independent:values.has("independent")});
    el.textContent=row.business_name+' — '+decision+'. Refresh reviews for available places.';
   }catch(error){msg.textContent=error.message==='full'?'All 50 places have been allocated. The application is still pending.':'Decision unconfirmed. Refresh before trying again.';button.disabled=false;}
  };

@@ -75,10 +75,23 @@ a { color: #15803d; }
 
 <div class="offer">
 <h2>Founding Business application</h2>
-<p>12 months free if approved. No card required and no automatic renewal.</p>
+<p>The first 50 eligible small, independent UK businesses per main location can get 12 months free after approval. No card required. No automatic renewal.</p>
 <p>Paid sign-ups are temporarily paused.</p>
 </div>
 <form id="registration">
+<label for="ownership">Which describes your business?</label>
+<select id="ownership" required style="width:100%;padding:12px;margin-top:8px;font-size:16px">
+<option value="">Choose one</option>
+<option value="independent">Small, independent UK business</option>
+<option value="corporate">Large company, group or national referral network</option>
+<option value="check">Other or unsure</option>
+</select>
+<p>Only small, independent UK businesses can apply for a free listing. We check ownership, coverage and referral arrangements. <a href="terms.html" target="_blank" rel="noopener">Read the terms</a>.</p>
+<div id="eligibility-help" role="status" hidden>
+<strong id="eligibility-reason"></strong>
+<p>For a review, email <a href="mailto:findukbusiness@gmail.com?subject=Listing%20eligibility" style="overflow-wrap:anywhere">findukbusiness@gmail.com</a> with your website, ownership, any referral arrangements and the areas you cover.</p>
+</div>
+<fieldset id="free-fields" style="border:0;margin:0;padding:0;min-width:0" disabled hidden>
 <label for="business-name">Business name</label>
 <input id="business-name" maxlength="150" type="text" required>
 
@@ -135,12 +148,14 @@ a { color: #15803d; }
 <strong>Local advertising places</strong>
 <p>We start with five places per trade in each town. Active listings and applications under review count towards the limit. We may increase it locally.</p>
 <p>Mobile services need room in every town we match to their coverage. If an area is full, submitting joins the free waiting list. No checkout or charge while waiting. We’ll contact you if a place opens. Approval is still required.</p>
-<p>Online-only businesses are outside the town limit. The separate founding offer is limited to 50 verified businesses per main location.</p>
+<p>Online-only businesses are outside the town limit. They share one UK Online allocation for the founding offer.</p>
 </aside>
 <button type="submit">Apply for a free listing</button>
 
-<p id="message" role="status"></p>
+
 <p>We’ll review your application. No payment will be taken.</p>
+</fieldset>
+<p id="message" role="status"></p>
 </form>
 </main>
 <script src="listing-photo.js?v=1"></script>
@@ -152,6 +167,20 @@ const databaseKey = "sb_publishable_95QFqDHmEn2tDFscVXnIUA_vk2GzmaA";
 const form = document.getElementById("registration");
 const message = document.getElementById("message");
 
+const ownership=document.getElementById('ownership');
+const freeFields=document.getElementById('free-fields');
+function showEligibility(){
+ const eligible=ownership.value==='independent';
+ freeFields.hidden=freeFields.disabled=!eligible;
+ document.getElementById('eligibility-help').hidden=eligible||!ownership.value;
+ document.getElementById('eligibility-reason').textContent=ownership.value==='corporate'
+   ?'Corporate listings are paid from day one. Pricing depends on coverage. Paid sign-ups are paused.'
+   :'Please check eligibility with us before applying.';
+}
+ownership.addEventListener('change',()=>{message.textContent='';showEligibility();});
+window.addEventListener('pageshow',showEligibility);
+form.addEventListener('reset',()=>queueMicrotask(showEligibility));
+showEligibility();
 const inviteHash=window.location.hash;
 const guest=/^#guest=([36])\.([a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12})$/.exec(inviteHash);
 if(inviteHash.startsWith('#guest')){
@@ -258,7 +287,7 @@ form.addEventListener("submit", async function(event) {
   event.preventDefault();
 
   const button = form.querySelector('[type=submit]');
-  if (button.disabled) return;
+  if (button.disabled || ownership.value!=='independent' || freeFields.disabled) return;
   validateTown();
   if(!area.reportValidity()) return;
   if(window.location.hash!==inviteHash || (inviteHash.startsWith('#guest') && !guest))return;
@@ -331,7 +360,7 @@ form.addEventListener("submit", async function(event) {
           "Content-Type": "application/json",
           "Accept": "application/json"
         },
-        body: JSON.stringify({p_data:{...business,discovery_source:window.findUKDiscovery?.()},p_plan:plan})
+        body: JSON.stringify({p_data:{...business,independent:ownership.value==='independent',discovery_source:window.findUKDiscovery?.()},p_plan:plan})
       }
     );
 
