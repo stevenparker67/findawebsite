@@ -32,7 +32,7 @@ window.supabase={createClient:()=>({from:()=>({select:()=>{
 }})})};
 """
 with sync_playwright() as pl:
-    browser=pl.chromium.launch(executable_path=shutil.which("chromium"),args=["--no-sandbox"]) if shutil.which("chromium") else pl.chromium.launch(channel="chrome",args=["--no-sandbox"])
+    browser=pl.chromium.launch(executable_path=shutil.which("google-chrome") or shutil.which("chromium"),args=["--no-sandbox"]) if shutil.which("chromium") else pl.chromium.launch(channel="chrome",args=["--no-sandbox"])
     context=browser.new_context(viewport={"width":390,"height":844})
     context.add_init_script(mock)
     requests=[]
@@ -64,7 +64,19 @@ with sync_playwright() as pl:
     expect(p.locator("#results .business h3").first).to_have_text("Near Bakery")
     radius.select_option("0.5");expect(count).to_have_text("2 matching businesses")
     expect(p.locator("#results")).not_to_contain_text("Far Bakery")
+    radius.select_option("nearby")
+    expect(p.locator("#nearby-note")).to_contain_text("within 1 mile")
+    expect(count).to_have_text("2 matching businesses")
+    p.fill("#location","Another Town")
+    p.fill("#keyword","Far Bakery")
+    p.click("#search-directory")
+    expect(p.locator("#nearby-note")).to_contain_text("Widened to 5 miles")
+    expect(p.locator("#results .business h3").first).to_have_text("Far Bakery")
+    assert p.evaluate("document.documentElement.scrollWidth<=innerWidth+1")
+    p.fill("#location","")
+    p.fill("#keyword","")
     clear.click()
+    expect(p.locator("#nearby-note")).to_be_hidden()
     expect(radius).to_be_disabled();expect(radius).to_have_value("")
     expect(count).to_have_text("3 matching businesses")
     expect(p.locator("#results")).not_to_contain_text("miles away")

@@ -1,0 +1,29 @@
+name: Local bakery queue and nearby search
+on:
+  push:
+    branches: [stage-launch-batch]
+    paths: ['staging/bakery-queue.sql','tests/bakery-queue.sql','tests/trade-baseline.sql','tests/nearby.test.cjs','tests/location-privacy-browser.py','.github/workflows/bakery-stage.yml']
+permissions:
+  contents: read
+jobs:
+  isolated:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*.html
+            /*.js
+            /tests/
+            /staging/bakery-queue.sql
+      - name: Test synthetic queue against disposable PostgreSQL
+        run: |
+          sudo systemctl start postgresql
+          sudo -u postgres createdb -O postgres bakery_fixture
+          sed -e '/^\\ir trade-baseline.sql/r tests/trade-baseline.sql' -e '/^\\ir .*bakery-queue.sql/r staging/bakery-queue.sql' -e '/^\\ir /d' tests/bakery-queue.sql | sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d bakery_fixture
+      - run: node --test tests/nearby.test.cjs
+      - run: python3 -m pip install playwright==1.56.0
+      - run: python3 tests/location-privacy-browser.py
