@@ -54,5 +54,30 @@ with sync_playwright() as pw:
   f.locator('button').click()
   p.wait_for_timeout(100)
   assert posts[-1]['p_independent']==('payment_status' not in row) and posts.pop()['p_decision']=='approved'
- print('admin OK',errors)
+ p.evaluate('application({business_name:"Shared example"},{website:35,email:2})')
+ f=p.locator('article form').last
+ assert 'website (35)' in p.locator('article aside').last.inner_text()
+ for k in ['identity','contact','listing','independent']:f.locator('[name='+k+']').check()
+ f.locator('textarea').fill('Checked separate owners')
+ f.locator('select').select_option('approved')
+ f.locator('button').click()
+ assert not posts and 'shared details' in f.locator('p').inner_text()
+ f.locator('[name=matches]').check()
+ f.locator('button').click()
+ p.wait_for_timeout(100)
+ assert posts.pop()['p_matches']=={'website':35,'email':2}
+ panel=p.locator('#corporate-panel')
+ panel.locator('summary').click()
+ for k,v in [('groupName','Example Ltd'),('towns','Dartford\\nKent Town\\ndartford'.replace('\\n','\n')),('amount','25')]:
+  panel.locator('[name='+k+']').fill(v)
+ for k in ['owner','coverage']:panel.locator('[name='+k+']').check()
+ panel.locator('button').click()
+ result=panel.locator('#corporate-result').inner_text()
+ assert '2 towns' in result and '£25.00 per month' in result and not posts
+ panel.locator('[name=amount]').fill('-2')
+ panel.locator('button').click()
+ assert 'Check the business' in panel.locator('#corporate-result').inner_text()
+ p.evaluate('clearSession()')
+ assert not panel.locator('[name=groupName]').input_value()
+ print('admin, quote and related checks OK',errors)
  assert not errors

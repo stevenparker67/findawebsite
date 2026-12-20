@@ -20,9 +20,7 @@ button:disabled{opacity:.6}
 <form id="login"><h2>Administrator sign-in</h2>
 <label for="email">Email</label><input type="email" id="email" required autocomplete="username">
 <label for="password">Password</label><input type="password" id="password" required autocomplete="current-password">
-<button>Sign in</button></fieldset>
-<p id="message" role="status"></p>
-</form>
+<button>Sign in</button></form>
 <p role="status" id="status"></p>
 <main hidden><button id="logout">Sign out</button>
 <details id="discovery-panel" style="margin:16px 0;padding:14px;background:white;color:#102c42;border-radius:12px">
@@ -87,6 +85,17 @@ button:disabled{opacity:.6}
 </div>
 </form>
 <details><summary>Raised limits</summary><p id="raised"></p></details>
+<details id="corporate-panel" style="margin:16px 0;padding:14px;background:white">
+<summary style="font-weight:bold;cursor:pointer">Corporate quote · sandbox</summary>
+<p>Agree coverage with the business before setting a monthly price. This calculator stays on this device until you refresh or sign out. It cannot send a quote, take payment or approve listings.</p>
+<form id="corporate-draft" autocomplete="off">
+<label>Business or group name<input name="groupName" required maxlength="150"></label>
+<label>Verified towns, one per line<textarea name="towns" required maxlength="5000" rows="4"></textarea></label>
+<label>Monthly price for all towns (£)<input name="amount" inputmode="decimal" required maxlength="9" placeholder="Enter the agreed total"></label>
+<label><input type="checkbox" name="owner" required> Ownership and referral relationships verified</label>
+<label><input type="checkbox" name="coverage" required> Coverage and local availability checked</label>
+<button>Preview quote</button><p role="status" id="corporate-result"></p>
+</form></details>
 <h2>Free waiting list</h2>
 <p>Applications move up in order when all their areas have room. Refresh reviews after a decision. Contact promoted applicants yourself. No automatic email is sent.</p>
 <div id="waiting"></div>
@@ -144,6 +153,7 @@ async function api(path,data){
  const response=await fetch(databaseUrl+path,{headers,method:data?'POST':'GET',body:JSON.stringify(data),cache:'no-store',signal:AbortSignal.timeout(15000)});
  if(!response.ok){
   const issue=await response.json().catch(()=>({}));
+  if(issue.message?.startsWith('Refresh related'))throw Error('matches');
   throw Error(issue.message?.startsWith('All 50 founding')?'full':'failed');
  }
  return response.status===204?null:response.json();
@@ -182,7 +192,7 @@ function card(parent,title,details){
  const el=document.createElement('article'),heading=document.createElement('h3'),text=document.createElement('p');
  heading.textContent=title;text.textContent=details;el.append(heading,text);byId(parent).append(el);return el;
 }
-function application(row){
+function application(row,signals={}){
  const el=card(row.blocked?'waiting':'applications',row.business_name,[row.business_type,row.location,row.category,row.website,row.email,row.public_phone,row.service_24_hours?'24-hour service':'',row.description].filter(Boolean).join('\n'));
  const form=byId('review').content.firstElementChild.cloneNode(true);
  const months=[3,6].includes(row.guest_months)?row.guest_months:0;
@@ -197,6 +207,17 @@ function application(row){
   check.type='checkbox';
   check.name='independent';
   label.append(check,' Verified a small, independent UK business. Checked ownership, related listings, coverage and referral links. No large company, corporate group or national referral network.');
+  form.elements.listing.parentElement.after(label);
+ }
+ const shared=Object.entries(signals);
+ if(shared.length){
+  const warning=document.createElement('aside');
+  warning.style.cssText='background:#fff3d4;padding:12px;border-left:4px solid #995600;margin:12px 0';
+  warning.textContent='Other applications or approved listings matching each detail: '+shared.map(([key,n])=>key+' ('+n+')').join(', ')+'. Counts may overlap. Check for common ownership or referral arrangements. A match alone is not grounds for rejection.';
+  el.append(warning);
+  const label=document.createElement('label'), check=document.createElement('input');
+  check.type='checkbox';check.name='matches';
+  label.append(check,' I checked the shared details and recorded my findings in the reason.');
   form.elements.listing.parentElement.after(label);
  }
  const unpaid=!months && !founding && row.payment_status!=='paid';
@@ -251,13 +272,17 @@ function application(row){
    msg.textContent='Verify eligibility for free advertising before approval. Leave uncertain cases pending.';
    return;
   }
+  if(decision==='approved' && shared.length && !values.has('matches')){
+   msg.textContent='Check the shared details before approval.';
+   return;
+  }
   if(decision==='approved' && photoChecked && (photoChecked.disabled||!photoChecked.checked)){msg.textContent='View and check the photo before approving.';return;}
   if(!confirm((decision==='approved'?approval+' for ':'Reject ')+row.business_name+'?'))return;
   button.disabled=true;
   try{
-   await api('/rest/v1/rpc/review_business',{p_id:row.id,p_decision:decision,p_reason:reason,p_identity:checks[0],p_contact:checks[1],p_listing:checks[2],p_independent:values.has("independent")});
+   await api('/rest/v1/rpc/review_business',{p_id:row.id,p_decision:decision,p_reason:reason,p_identity:checks[0],p_contact:checks[1],p_listing:checks[2],p_independent:values.has("independent"),p_matches:values.has("matches")?signals:(decision==="approved"?{}:null)});
    el.textContent=row.business_name+' — '+decision+'. Refresh reviews for available places.';
-  }catch(error){msg.textContent=error.message==='full'?'All 50 places have been allocated. The application is still pending.':'Decision unconfirmed. Refresh before trying again.';button.disabled=false;}
+  }catch(error){msg.textContent=error.message==='matches'?'The matches changed. Refresh reviews and check the new counts.':error.message==='full'?'All 50 places have been allocated. The application is still pending.':'Decision unconfirmed. Refresh before trying again.';button.disabled=false;}
  };
 }
 const cap=byId('capacity'),panel=byId('raise-panel'),capInfo=byId('cap-info'),total=byId('cap-total');
@@ -460,7 +485,38 @@ async function loadReminders(args={}){
  }
 }
 
+const draftForm=byId('corporate-draft'),quoteResult=byId('corporate-result');
+function clearQuote(){
+ draftForm.reset();
+ quoteResult.textContent='';
+ byId('corporate-panel').open=false;
+}
+draftForm.oninput=event=>{
+ quoteResult.textContent='';
+ if(['groupName','towns'].includes(event.target.name)){
+  draftForm.elements.coverage.checked=false;
+  if(event.target.name==='groupName')draftForm.elements.owner.checked=false;
+ }
+};
+draftForm.onsubmit=event=>{
+ event.preventDefault();
+ const data=new FormData(draftForm);
+ const company=data.get('groupName').trim();
+ const places=new Map();
+ for(const line of data.get('towns').split(/\r?\n/)){
+  const town=line.normalize('NFKC').trim().replace(/\s+/g,' ');
+  if(town)places.set(town.toLowerCase(),town);
+ }
+ const amount=data.get('amount').trim();
+ if(!company||!places.size||!data.has('owner')||!data.has('coverage')||!/^\d{1,6}(?:\.\d{1,2})?$/.test(amount)||Number(amount)<0.30){
+  quoteResult.textContent='Check the business, towns and monthly price. Enter at least £0.30 with up to two decimal places.';
+  return;
+ }
+ const price=Number(amount).toLocaleString('en-GB',{style:'currency',currency:'GBP'});
+ quoteResult.textContent='Sandbox preview · '+company+'\n'+places.size+(places.size===1?' town':' towns')+' · '+[...places.values()].join(', ')+'\n'+price+' per month for all agreed locations from the start. Each listing requires approval. Payment does not guarantee a place.';
+};
 function clearSession(){
+ clearQuote();
  clearInvite();byId('invitations').open=false;
  clearReminders();
  resetManagement();
@@ -470,17 +526,18 @@ function clearSession(){
  byId('applications').replaceChildren();byId('reports').replaceChildren();notice.textContent='';
 }
 async function loadReviews(){
+ clearQuote();
  const current=++version;
  notice.textContent='Loading reviews…';
  try{
-  const [queue,reports]=await Promise.all([api('/rest/v1/rpc/trade_dashboard',{}),api('/rest/v1/beta_feedback?select=town,topic,outcome,comments,created_at&order=created_at.desc&limit=100')]);
+  const [signals,queue,reports]=await Promise.all([api('/rest/v1/rpc/application_matches',{}),api('/rest/v1/rpc/trade_dashboard',{}),api('/rest/v1/beta_feedback?select=town,topic,outcome,comments,created_at&order=created_at.desc&limit=100')]);
   if(current!==version)return;
   const rows=queue.applications;
   byId('waiting').textContent=rows.some(r=>r.blocked)?'':'Nobody waiting.';
   byId('raised').textContent=queue.limits.map(r=>r.town+' · '+r.trade+' — '+r.places).join('\n')||'No increases yet.';
   byId('applications').textContent=rows.some(r=>!r.blocked)?'':'No applications awaiting review here.';
   byId('reports').textContent=reports.length?'':'No feedback yet.';
-  rows.forEach(application);
+  rows.forEach(row=>application(row,signals[row.id]||{}));
   reports.forEach(row=>card('reports',row.town+' · '+row.topic+' · '+row.outcome,new Date(row.created_at).toLocaleString('en-GB')+'\n'+row.comments));
   main.hidden=false;login.hidden=true;notice.textContent='';loadSources();
   clearReminders();loadReminders();resetManagement();if(management.open)loadListings();

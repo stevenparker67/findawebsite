@@ -659,6 +659,20 @@ refreshFavouriteControls();
 
 // Rotate ties within this page. No account, cookie or advertising plan involved.
 const rotations=new Map(),recentClicks=new Map();
+// Interleave repeated branches within the same relevance and locality rank.
+function spreadBranches(rows){
+ const turns=new Map(),rounds=[];
+ for(const row of rows){
+  let host='';
+  try{host=new URL(row.website).hostname.toLowerCase().replace(/^www\./,'')}catch{}
+  const name=String(row.name||'').normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]/gu,'');
+  const key=host&&name?host+'|'+name:Symbol();
+  const turn=turns.get(key)||0;
+  turns.set(key,turn+1);
+  (rounds[turn]??=[]).push(row);
+ }
+ return rounds.flat();
+}
 function rotateMatches(rows,keyword,location,normalize,query){
  const groups=new Map();
  for(const b of rows){
@@ -677,7 +691,8 @@ function rotateMatches(rows,keyword,location,normalize,query){
    group.sort((a,b)=>String(a.id||a.name).localeCompare(String(b.id||b.name)));
    const start=rotations.get(key)??Math.floor(Math.random()*group.length);
    rotations.set(key,(start+1)%group.length);
-   for(let j=0;j<group.length;j++)rows[at++]=group[(start+j)%group.length];
+   const rotated=group.slice(start).concat(group.slice(0,start));
+   for(const row of spreadBranches(rotated))rows[at++]=row;
  }
 }
 function recordWebsiteClick(id){

@@ -81,7 +81,44 @@ end; $review$
  end if;
 end $guard$;
 
-alter table public.business_review_history add column independent_checked boolean;
+-- Comparison counts only. A shared site or contact is a review signal, never a decision.
+create function private.related_applications() returns table(bid uuid, signals jsonb)
+language sql stable security invoker set search_path='' as $body$
+ with keys as (
+   select b.id,b.approved,
+     nullif(regexp_replace(split_part(split_part(lower(btrim(b.website)),'://',2),'/',1),'^www\.|:[0-9]+$','','g'),'') host,
+     nullif(lower(btrim(b.email)),'') mail,
+     nullif(regexp_replace(lower(b.business_name),'[^[:alnum:]]','','g'),'') title,
+     regexp_replace(regexp_replace(b.public_phone,'[^0-9]','','g'),'^(0044|44)','0') phone
+   from public.businesses b
+   where b.approved or not exists(select 1 from public.business_review_history h where h.business_id=b.id)
+ ), counts as (
+   select *,count(*) over(partition by host)-1 sites,
+     count(*) over(partition by mail)-1 emails,
+     count(*) over(partition by title)-1 names,
+     count(*) over(partition by phone)-1 phones
+   from keys
+ )
+ select id,jsonb_strip_nulls(jsonb_build_object(
+   'website',case when host is not null and sites>0 then sites end,
+   'email',case when mail is not null and emails>0 then emails end,
+   'name',case when title is not null and names>0 then names end,
+   'phone',case when length(phone)>=10 and phones>0 then phones end))
+ from counts where not approved
+$body$;
+revoke all on function private.related_applications() from public,anon,authenticated,service_role;
+create function public.application_matches() returns jsonb
+language plpgsql stable security definer set search_path='' as $body$
+begin
+ if auth.uid() is null or not exists(select 1 from public.admin_memberships where user_id=auth.uid()) then
+   raise exception 'Administrator access required' using errcode='42501';
+ end if;
+ return coalesce((select jsonb_object_agg(bid,signals) from private.related_applications() where signals<>'{}'::jsonb),'{}'::jsonb);
+end $body$;
+revoke all on function public.application_matches() from public,anon,authenticated,service_role;
+grant execute on function public.application_matches() to authenticated;
+
+alter table public.business_review_history add column independent_checked boolean, add column reviewed_matches jsonb;
 CREATE OR REPLACE FUNCTION private.apply_listing(p_data jsonb, p_plan text)
  RETURNS text
  LANGUAGE plpgsql
@@ -135,7 +172,7 @@ end$function$
 
 drop function public.review_business(uuid,text,text,boolean,boolean,boolean);
 drop function private.review_business(uuid,text,text,boolean,boolean,boolean);
-CREATE OR REPLACE FUNCTION private.review_business(p_id uuid, p_decision text, p_reason text, p_identity boolean, p_contact boolean, p_listing boolean, p_independent boolean)
+CREATE OR REPLACE FUNCTION private.review_business(p_id uuid, p_decision text, p_reason text, p_identity boolean, p_contact boolean, p_listing boolean, p_independent boolean, p_matches jsonb)
  RETURNS void
  LANGUAGE plpgsql
  SECURITY DEFINER
@@ -155,7 +192,10 @@ if exists(select 1 from public.business_review_history where business_id=p_id) t
 if p_decision='approved' and (app.founding_requested or app.guest_months is not null) and p_independent is not true then
  raise exception 'Independent business verification required';
 end if;
-insert into public.business_review_history(business_id,reviewer_id,decision,reason,identity_checked,contact_checked,listing_checked,independent_checked) values(p_id,auth.uid(),p_decision,btrim(p_reason),coalesce(p_identity,false),coalesce(p_contact,false),coalesce(p_listing,false),p_independent);
+if p_decision='approved' and (select signals from private.related_applications() where bid=p_id) is distinct from p_matches then
+ raise exception 'Refresh related applications and check matches again';
+end if;
+insert into public.business_review_history(business_id,reviewer_id,decision,reason,identity_checked,contact_checked,listing_checked,independent_checked,reviewed_matches) values(p_id,auth.uid(),p_decision,btrim(p_reason),coalesce(p_identity,false),coalesce(p_contact,false),coalesce(p_listing,false),p_independent,p_matches);
 if p_decision='approved' and app.guest_months is not null then
   if app.payment_status is distinct from 'unpaid' or app.guest_until is not null or not exists(select from private.guest_invites where used_by=p_id and months=app.guest_months and used_at is not null) then raise exception 'Invalid guest application';end if;
   update public.businesses set approved=true,guest_until=((now() at time zone 'Europe/London')+make_interval(months=>app.guest_months)) at time zone 'Europe/London' where id=p_id;
@@ -176,11 +216,11 @@ end if;
 end; $function$
 ;
 
-create function public.review_business(p_id uuid,p_decision text,p_reason text,p_identity boolean,p_contact boolean,p_listing boolean,p_independent boolean)
+create function public.review_business(p_id uuid,p_decision text,p_reason text,p_identity boolean,p_contact boolean,p_listing boolean,p_independent boolean, p_matches jsonb)
 returns void language sql security invoker set search_path='' as $$
- select private.review_business(p_id,p_decision,p_reason,p_identity,p_contact,p_listing,p_independent);
+ select private.review_business(p_id,p_decision,p_reason,p_identity,p_contact,p_listing,p_independent,p_matches);
 $$;
-revoke all on function public.review_business(uuid,text,text,boolean,boolean,boolean,boolean), private.review_business(uuid,text,text,boolean,boolean,boolean,boolean) from public,anon,authenticated,service_role;
-grant execute on function public.review_business(uuid,text,text,boolean,boolean,boolean,boolean), private.review_business(uuid,text,text,boolean,boolean,boolean,boolean) to authenticated;
+revoke all on function public.review_business(uuid,text,text,boolean,boolean,boolean,boolean,jsonb), private.review_business(uuid,text,text,boolean,boolean,boolean,boolean,jsonb) from public,anon,authenticated,service_role;
+grant execute on function public.review_business(uuid,text,text,boolean,boolean,boolean,boolean,jsonb), private.review_business(uuid,text,text,boolean,boolean,boolean,boolean,jsonb) to authenticated;
 notify pgrst,'reload schema';
 commit;
