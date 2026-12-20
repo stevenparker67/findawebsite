@@ -2,7 +2,7 @@
 begin;
 do $guard$
 begin
- if pg_catalog.encode(pg_catalog.sha256(pg_catalog.convert_to(pg_catalog.pg_get_functiondef('private.apply_listing(jsonb,text)'::regprocedure),'UTF8')),'hex') <> 'df14dbfe3b882987ed0bb411d3cd1c3eb60f2f7559a2a2c6cc76bdf9347ee71b' then
+ if pg_catalog.encode(pg_catalog.sha256(pg_catalog.convert_to(pg_catalog.pg_get_functiondef('private.apply_listing(jsonb,text)'::regprocedure),'UTF8')),'hex') <> 'da7038366e65d3cb1795f1dce2ca256617ef61f18fc72dcf9dea2f1db266b964' then
   raise exception 'Registration RPC changed since this migration was prepared; review before applying';
  end if;
 end $guard$;
@@ -63,6 +63,13 @@ begin
  insert into public.businesses(id,business_name,website,email,category,location,business_type,public_phone,service_24_hours,description,founding_requested,guest_months,photo_jpeg)
  values(v_id,p_data->>'business_name',p_data->>'website',p_data->>'email',p_data->>'category',case when p_data->>'business_type'='online' then 'UK Online' else p_data->>'location' end,p_data->>'business_type',p_data->>'public_phone',coalesce((p_data->>'service_24_hours')::boolean,false),p_data->>'description',p_plan='founding',case p_plan when 'guest3' then 3 when 'guest6' then 6 end,p_data->>'photo_jpeg');
  perform set_config('app.listing_plan','',true);
+ if p_data->>'discovery_source' is not null then
+   begin
+     perform private.discovery_count(p_data->>'discovery_source',true);
+   exception when others then null;
+   end;
+ end if;
+
  if exists(select from private.trade_queue where bid=v_id and blocked is not null) then v_state:='waiting'; else v_state:='received'; end if;
  update private.application_receipts set state=v_state where business_id=v_id;
  return v_state;

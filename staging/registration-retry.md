@@ -13,6 +13,11 @@ transactions roll back the receipt and invitation redemption, while identical
 concurrent calls wait for the first commit. The receipt cascades with business
 deletion and is inaccessible directly to anonymous/authenticated clients.
 
+The optional referral source is included only when consent exists at the
+initial submission. Identical retries do not count a second application
+towards aggregate referral statistics. Rate-limited requests retain the
+current server's explicit guidance; a definite rejection permits a new attempt.
+
 The browser holds the exact pending payload in page memory only, locks edits
 when the outcome is uncertain, and offers a retry of that same payload. A
 definitive validation rejection allows editing and a new attempt. The user is

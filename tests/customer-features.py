@@ -10,10 +10,14 @@ from playwright.sync_api import sync_playwright, expect
 root = Path(__file__).resolve().parents[1]
 html = (root/'index.html').read_text()
 areas = (root/'service-areas.js').read_bytes()
+discovery = (root/'discovery.js').read_bytes() if 'discovery.js?v=1' in html and (root/'discovery.js').exists() else None
 script = html.split('<script>',1)[1].split('</script>',1)[0].encode()
 digest = lambda data: 'sha256-'+base64.b64encode(hashlib.sha256(data).digest()).decode()
 html = html.replace('<script src="service-areas.js?v=1">',f'<script src="service-areas.js?v=1" integrity="{digest(areas)}">')
 policy=f"script-src '{digest(script)}' '{digest(areas)}' https://unpkg.com/leaflet@1.9.4/dist/leaflet.js https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2; object-src 'none'; base-uri 'none'; frame-ancestors 'none'"
+if discovery is not None:
+    html=html.replace('<script src="discovery.js?v=1">',f'<script src="discovery.js?v=1" integrity="{digest(discovery)}">')
+    policy=policy.replace("script-src ", f"script-src '{digest(discovery)}' ",1)
 ids={key:f'70000000-0000-4000-8000-{i:012d}' for i,key in enumerate(('near','medium','far','online','mobile'),1)}
 def row(key,name,kind,lat=None,lon=None):
     return dict(id=ids[key],business_name=name,category='Bakery',location='UK Online' if kind=='online' else 'Testville',business_type=kind,description='Synthetic example',website='https://example.org',map_latitude=lat,map_longitude=lon)
@@ -75,6 +79,8 @@ def route(r):
             return r.fulfill(body=html,content_type='text/html',headers={'Content-Security-Policy':policy})
         if u.path=='/service-areas.js':
             return r.fulfill(body=areas,content_type='application/javascript')
+        if u.path=='/discovery.js' and discovery is not None:
+            return r.fulfill(body=discovery,content_type='application/javascript')
         if u.path=='/uk-town-centres.json':
             return r.fulfill(json={'towns':{'dartford':[51.447,0.214],'testville':[51.5,0]}})
         if '/data/uk-' in u.path:

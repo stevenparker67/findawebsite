@@ -51,6 +51,9 @@ def respond(route):
         pins.append(req.post_data_json)
         bakery["blocked"]=None
         result="Reserved for review"
+    elif path=="/rest/v1/rpc/discovery_report":
+        assert req.headers.get("authorization")=="Bearer fixture-only-token"
+        result=[dict(channel="google",visits=3,applications=1),dict(channel="qr",visits=2,applications=1)]
     elif path=="/rest/v1/rpc/founding_reminders":
         result=[]
     elif path=="/rest/v1/beta_feedback":
@@ -94,6 +97,11 @@ with sync_playwright() as p:
     except AssertionError:
         print("Fixture diagnostics:", errors, requests, page.locator("#status").text_content(), page.locator("#feedback-status").text_content())
         raise
+    if page.locator("#discovery-panel").count():
+        page.locator("#discovery-panel summary").click()
+        expect(page.locator("#source-results")).to_contain_text("Google")
+        expect(page.locator("#source-results")).to_contain_text("QR code")
+        assert page.locator("#source-results tr").last.locator("td").all_text_contents()==["Total","5","2"]
     expect(page.locator("#rule-radius")).to_have_value("0.5")
     page.locator("#rule-name").select_option(index=1)
     expect(page.locator("#rule-radius")).to_have_value("10")
@@ -156,6 +164,8 @@ with sync_playwright() as p:
     page.get_by_role("button",name="Sign out").click()
     expect(page.locator("main")).to_be_hidden()
     expect(page.locator("#reports")).to_be_empty()
+    if page.locator("#discovery-panel").count():
+        expect(page.locator("#source-results")).to_be_empty()
     assert errors==[],errors
     browser.close()
 print("PASS: private feedback read/filter, safe rendering, failed/empty write, review, reopen, refresh recovery and sign-out.")

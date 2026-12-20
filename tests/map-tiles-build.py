@@ -50,7 +50,7 @@ def synthetic(builder):
         put("reviews.html", '<script src="listing-photo.js?v=1"></script><script>const fixture=1;</script>')
         for name in ("privacy","terms"):
             put(name+".html", "<p>fixture</p>")
-        for name in ("service-areas.js","listing-photo.js","uk-town-centres.json","data/london-amenities.json"):
+        for name in ("service-areas.js","listing-photo.js","discovery.js","uk-town-centres.json","data/london-amenities.json"):
             put(name,"{}")
         rows = [
             {"category":"pharmacy","name":"Fixture pharmacy"},

@@ -104,7 +104,7 @@ a { color: #15803d; }
 <input id="business-location" type="text" placeholder="e.g. Romford" aria-describedby="location-help" required>
 <div id="mobile-coverage" hidden>
 <label for="extra-areas">Other towns or regions you cover (optional)</label>
-<p>Separate areas with commas. Your main town is already included.</p>
+<p>Separate towns with commas. For Islington only, leave this box empty. Adding Greater London includes every London area.</p>
 <input id="extra-areas" type="text" placeholder="e.g. Kent, Essex, London">
 </div>
 <div id="regions" hidden>
@@ -199,6 +199,17 @@ const choice=document.getElementById('region-choice');
 const regionInfo=document.getElementById('region-info');
 for(const name of window.serviceAreas?.names || []) choice.add(new Option(name,name));
 const townTest=document.getElementById('town-test');
+function wholeRegions(location){
+ const regions=window.serviceAreas;
+ if(!regions || !isMobile()) return [];
+ return location.split(',').map(v=>v.trim()).filter(v=>
+   regions.names.some(n=>regions.clean(n)===regions.clean(v)));
+}
+function showCoverage(){
+ const names=wholeRegions(publicLocation());
+ regionInfo.textContent=names.length ?
+   'You are applying for every town in ' + names.join(', ') + '. If you only cover specific towns, list them individually instead.' : '';
+}
 function checkTown(){
  const town=townTest.value.trim();
  document.getElementById('town-result').textContent=!town||!window.serviceAreas?'':
@@ -209,7 +220,7 @@ function checkTown(){
 townTest.addEventListener('input',checkTown);
 townTest.addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();checkTown();}});
 area.addEventListener('input',()=>{validateTown();checkTown();});
-extra.addEventListener('input',()=>{regionInfo.textContent='';checkTown();});
+extra.addEventListener('input',()=>{showCoverage();checkTown();});
 choice.addEventListener('change',()=>{
  const name=choice.value;
  choice.value='';
@@ -219,10 +230,10 @@ choice.addEventListener('change',()=>{
  const clean=window.serviceAreas.clean;
  if(parts.some(x=>clean(x)===clean(name))){regionInfo.textContent=name+' is already included.';return;}
  extra.value=[...parts.slice(1),name].join(', ');
- regionInfo.textContent='Your areas: '+publicLocation();
+ showCoverage();
  checkTown();
 });
-area.addEventListener('input',()=>regionInfo.textContent='');
+area.addEventListener('input',showCoverage);
 function updateArea() {
   extra.disabled=!isMobile();
   document.getElementById('mobile-coverage').hidden=!isMobile();
@@ -233,7 +244,7 @@ function updateArea() {
   validateTown();
   checkTown();
   document.getElementById('regions').hidden=businessType.value!=='mobile'||!window.serviceAreas;
-  regionInfo.textContent='';
+  showCoverage();
   const online = businessType.value === "online";
   area.disabled = online;
   area.required = !online;
@@ -314,10 +325,19 @@ form.addEventListener("submit", async function(event) {
     ...(guest?{invite:guest[2]}:{})
   };
 
+  if (isMobile() && window.serviceAreas) {
+    const regions = wholeRegions(business.location);
+    if (regions.length && !window.confirm('Do you serve every town in these areas?\n\n' + regions.join(', ') +
+      '\n\nEach area counts towards local limits. If you only serve a few towns, tap Cancel and list the towns instead.')) {
+      extra.focus();
+      message.textContent = 'Check your service areas before submitting. Nothing has been sent.';
+      return;
+    }
+  }
   if (photo.data) business.photo_jpeg = photo.data;
   activeControls=[...form.querySelectorAll("input, select, textarea, button")].filter(el=>!el.disabled);
   activeControls.forEach(el=>el.disabled=true);
-  pendingApplication={body:JSON.stringify({p_data:business,p_plan:plan}),photoIncluded:!!photo.data};
+  pendingApplication={body:JSON.stringify({p_data:{...business,discovery_source:window.findUKDiscovery?.()},p_plan:plan}),photoIncluded:!!photo.data};
   await sendApplication();
 });
 
@@ -334,6 +354,11 @@ async function sendApplication(){
       headers:{"apikey":databaseKey,"Content-Type":"application/json","Accept":"application/json"},
       body:pendingApplication.body,signal:controller.signal
     });
+    if(response.status===429){
+      finishApplication();
+      message.textContent='Too many similar applications. This one was not saved. Wait 10 minutes before trying again. For multiple areas, use one application per business.';
+      return;
+    }
     if(!response.ok){
       const detail=await response.json().catch(()=>({}));
       // A database validation rejection is definitive. Treat a proxy error,
@@ -381,6 +406,7 @@ async function sendApplication(){
   <p>Contact us</p>
   <a href="mailto:findukbusiness@gmail.com" style="color:#6ee7b7;">findukbusiness@gmail.com</a>
 <p><a href="privacy.html" style="color:#6ee7b7;">Privacy Policy</a></p><p><a href="terms.html" style="color:#6ee7b7;">Terms and Conditions</a></p></footer>
+<script src="discovery.js?v=1"></script>
 </body>
 </html>
 

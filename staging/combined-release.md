@@ -4,7 +4,10 @@ Production main when staging began: 62e986856bebbb0ae7047fab6516fbdd2f3d8f41.
 The staging branch includes the existing feedback review, complete nationwide
 search paging, lightweight essential-place tiles, location clearing, privacy
 and terms drafts, safe registration retries and simpler private activity links.
-Each task had its own isolated verification before packaging.
+The 20 December reconciliation preserves current main's consent-based referral
+statistics, revised regional registration guidance and rate-limit handling.
+The receipt migration guard now matches the current registration RPC and
+does not count a referral twice when replaying an identical application.
 
 ## Build once before publication
 The portable-directory workflow builds the complete stage with the same
@@ -26,7 +29,8 @@ private admin/report pages must remain noindex/no-store afterwards.
    verifies the exact original registration RPC signature and source. Stop on
    drift or incompatibility. Verify the schema and permissions without changing
    real applicant records. The SQL tests are disposable fixtures, NOT migrations.
-   Keep paid registrations and automatic expiry-email delivery gated off.
+   Keep paid registrations gated off. Preserve the separately authorised
+   complimentary expiry reminder configuration; do not send test emails.
 3. Confirm the candidate package passed. Publish the combined batch through
    the connected production Git deployment once, only with Steven's approval
    and sufficient remaining Netlify credits. Do not also upload the archive.

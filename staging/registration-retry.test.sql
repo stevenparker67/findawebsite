@@ -10,6 +10,10 @@ create table public.businesses (
 );
 create table private.guest_invites (digest bytea primary key, used_by uuid, used_at timestamptz, expires_at timestamptz, months integer);
 create table private.trade_queue (bid uuid,blocked text);
+create table private.fixture_discovery (src text, application boolean);
+create function private.discovery_count(src text, application boolean) returns void language sql as $$
+ insert into private.fixture_discovery values(src,application);
+$$;
 create function private.fixture_queue() returns trigger language plpgsql as $$
 begin
  if new.business_name like 'Waiting%' then
@@ -53,6 +57,13 @@ begin
  insert into public.businesses(id,business_name,website,email,category,location,business_type,public_phone,service_24_hours,description,founding_requested,guest_months,photo_jpeg)
  values(v_id,p_data->>'business_name',p_data->>'website',p_data->>'email',p_data->>'category',case when p_data->>'business_type'='online' then 'UK Online' else p_data->>'location' end,p_data->>'business_type',p_data->>'public_phone',coalesce((p_data->>'service_24_hours')::boolean,false),p_data->>'description',p_plan='founding',case p_plan when 'guest3' then 3 when 'guest6' then 6 end,p_data->>'photo_jpeg');
  perform set_config('app.listing_plan','',true);
+ if p_data->>'discovery_source' is not null then
+   begin
+     perform private.discovery_count(p_data->>'discovery_source',true);
+   exception when others then null;
+   end;
+ end if;
+
  if exists(select from private.trade_queue where bid=v_id and blocked is not null) then return 'waiting';end if;
  return 'received';
 end$function$;
@@ -74,7 +85,7 @@ values(sha256(convert_to('synthetic-guest-invite','UTF8')),now()+interval '1 day
 (sha256(convert_to('synthetic-guest-rejected','UTF8')),now()+interval '1 day',6);
 set role anon;
 do $test$
-declare a jsonb:=public.fixture_application('10000000-0000-4000-8000-000000000001'); g jsonb;
+declare a jsonb:=public.fixture_application('10000000-0000-4000-8000-000000000001')||'{"discovery_source":"google"}'::jsonb; g jsonb;
 begin
  if public.apply_listing(a,'founding') <> 'received' then raise exception 'Initial submission failed';end if;
  if public.apply_listing(a,'founding') <> 'received' then raise exception 'Retry failed';end if;
@@ -120,6 +131,7 @@ end $test$;
 reset role;
 do $assert$
 begin
+ if (select count(*) from private.fixture_discovery where src='google' and application)<>1 then raise exception 'Referral counted more than once or lost';end if;
  if (select count(*) from public.businesses)<>4 or
  (select count(*) from private.application_receipts where state is not null)<>4 or
  (select count(*) from private.guest_invites where used_by is not null)<>2 then

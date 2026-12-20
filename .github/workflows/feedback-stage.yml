@@ -1,7 +1,8 @@
 name: Isolated feedback review
 on:
   push:
-    branches: [stage-feedback-review]
+    branches: [stage-feedback-review, stage-launch-batch]
+    paths: ['reviews.html','listing-photo.js','tests/feedback-browser.py','staging/feedback-review.sql','staging/feedback-review.test.sql','.github/workflows/feedback-stage.yml']
   workflow_dispatch:
 permissions:
   contents: read

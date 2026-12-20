@@ -2,7 +2,7 @@ name: Nationwide search and expiry acceptance
 on:
   push:
     branches: [stage-launch-batch]
-    paths: ['index.html','tests/customer-features.py','tests/directory-pages.test.cjs','tests/expiry-visibility.test.sql','.github/workflows/launch-search-stage.yml']
+    paths: ['index.html','discovery.js','tests/customer-features.py','tests/directory-pages.test.cjs','tests/expiry-visibility.test.sql','.github/workflows/launch-search-stage.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -17,6 +17,7 @@ jobs:
           sparse-checkout: |
             /index.html
             /service-areas.js
+            /discovery.js
             /tests/customer-features.py
             /tests/directory-pages.test.cjs
           sparse-checkout-cone-mode: false
