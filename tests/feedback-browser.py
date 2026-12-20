@@ -13,6 +13,8 @@ rows = [
     dict(id="00000000-0000-4000-8000-000000000002", town="York", topic="search", outcome="problem", comments="An old report.", created_at="2026-12-18T09:00:00Z", reviewed=True),
 ]
 requests = []
+pins=[]
+bakery=dict(id="00000000-0000-4000-8000-000000000007",business_name="Fixture Bakery",business_type="physical",trade="bakery",location="Example",category="Bakery",founding_requested=True,plan="founding",blocked="Confirm public premises")
 fail = {"patch": False, "get": False, "empty": False}
 headers = {"Access-Control-Allow-Origin":"*", "Access-Control-Allow-Methods":"GET,POST,PATCH,OPTIONS", "Access-Control-Allow-Headers":"*", "Content-Type":"application/json"}
 def respond(route):
@@ -36,7 +38,12 @@ def respond(route):
     elif path=="/auth/v1/logout":
         result={}
     elif path=="/rest/v1/rpc/trade_dashboard":
-        result={"applications":[], "limits":[]}
+        result={"applications":[bakery], "limits":[]}
+    elif path=="/rest/v1/rpc/confirm_bakery_pin":
+        assert req.headers.get("authorization")=="Bearer fixture-only-token"
+        pins.append(req.post_data_json)
+        bakery["blocked"]=None
+        result="Reserved for review"
     elif path=="/rest/v1/rpc/founding_reminders":
         result=[]
     elif path=="/rest/v1/beta_feedback":
@@ -80,6 +87,25 @@ with sync_playwright() as p:
     except AssertionError:
         print("Fixture diagnostics:", errors, requests, page.locator("#status").text_content(), page.locator("#feedback-status").text_content())
         raise
+    pin=page.locator("#waiting fieldset")
+    expect(pin).to_be_visible()
+    expect(page.locator("#waiting option[value=approved]")).to_have_count(0)
+    pin.locator("[name=lat]").fill("70")
+    pin.locator("[name=lon]").fill("-0.1")
+    expect(pin.locator("a")).to_be_hidden()
+    pin.locator("[type=checkbox]").check()
+    pin.locator("[name=lat]").fill("51.5")
+    expect(pin.locator("[type=checkbox]")).not_to_be_checked()
+    expect(pin.locator("a")).to_be_visible()
+    assert not pins
+    assert page.evaluate("document.documentElement.scrollWidth<=innerWidth+1")
+    pin.locator("[type=checkbox]").check()
+    page.once("dialog",lambda d:d.accept())
+    pin.locator("button").click()
+    expect(page.locator("#applications")).to_contain_text("Fixture Bakery")
+    expect(page.locator("#applications option[value=approved]")).to_have_count(1)
+    assert pins==[dict(p_bid=bakery["id"],p_lat=51.5,p_lon=-0.1)]
+    print("PASS: admin-only synthetic pin form, bounds, fresh verification and pending review")
     expect(page.locator("#reports")).not_to_contain_text("York")
     expect(page.locator("#reports img")).to_have_count(0)
     fail["patch"]=True

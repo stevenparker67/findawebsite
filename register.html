@@ -133,8 +133,8 @@ a { color: #15803d; }
 
 <aside style="margin:16px 0;padding:14px;background:#eff6ff;border-radius:10px">
 <strong>Local advertising places</strong>
-<p>We start with five places per trade in each town. Active listings and applications under review count towards the limit. We may increase it locally.</p>
-<p>Mobile services need room in every town we match to their coverage. If an area is full, submitting joins the free waiting list. No checkout or charge while waiting. We’ll contact you if a place opens. Approval is still required.</p>
+<p>For bakery shops, we check the public shop location and start with five places within one straight-line mile, even across town boundaries. For other trades we start with five places per trade in each town. Active listings and applications under review count towards the limit. We may increase it locally.</p>
+<p>Mobile bakeries have a separate town quota. Mobile services need room in every town we match to their coverage. If an area is full, submitting joins the free waiting list. No checkout or charge while waiting. We’ll contact you if a place opens. Approval is still required.</p>
 <p>Online-only businesses are outside the town limit. The separate founding offer is limited to 50 verified businesses per main location.</p>
 </aside>
 <p>We use your details to review and manage your application. Read our <a href="privacy.html">privacy policy</a> before applying. Your business email stays private unless you choose to include it in public listing text.</p>
@@ -356,10 +356,12 @@ async function sendApplication(){
     }
     const state=await response.json();
     if(state!=='received'&&state!=='waiting')throw Error('Unknown registration result');
+    const physicalReceipt=JSON.parse(pendingApplication.body).p_data.business_type==="physical";
     finishApplication();
     form.reset();
     message.textContent=state==='waiting'?
-      'You’re on the free waiting list. No payment has been taken. We’ll contact you if a place becomes available. Please don’t apply again.':
+      (physicalReceipt?'We’ve received your application for location or availability checks. If places are full, you’re on the free waiting list. No payment has been taken. Please don’t apply again.':
+      'You’re on the free waiting list. No payment has been taken. We’ll contact you if a place becomes available. Please don’t apply again.'):
       guest?'Your application for '+guest[1]+' months free is awaiting approval.':
         'Your Founding Business application has been received and is awaiting approval.';
     message.scrollIntoView({block:'center'});

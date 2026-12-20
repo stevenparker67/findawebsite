@@ -67,7 +67,7 @@ button:disabled{opacity:.6}
 <div id="notices"></div>
 </details>
 <h2>Local advertising limits</h2>
-<p>Five places per trade per town by default. A mobile business counts once in each matched town. Active listings and pending reservations use places. The 50 founding places per main location are separate.</p>
+<p>Physical bakeries start with five places within one straight-line mile of each new shop, including across town boundaries. A town increase changes the threshold for new bakery applicants in that town and its separate mobile bakery quota. Other trades use town limits. A mobile business counts once in each matched town. Active listings and pending reservations use places. The 50 founding places per main location are separate.</p>
 <form id="capacity">
 <label>Town or city<input id="cap-town" required maxlength="100" placeholder="Dartford"></label>
 <label>Trade<input id="cap-trade" required maxlength="100" placeholder="Catering"></label>
@@ -148,6 +148,41 @@ function card(parent,title,details){
  const el=document.createElement('article'),heading=document.createElement('h3'),text=document.createElement('p');
  heading.textContent=title;text.textContent=details;el.append(heading,text);byId(parent).append(el);return el;
 }
+function pinReview(el,row){
+ const pin=document.createElement('form');
+ pin.innerHTML=`<fieldset style="min-width:0"><legend>Check public shop location</legend>
+ <p>Check the shop address with the business. Copy its latitude and longitude from the map. Never use a private address or a town centre as a substitute.</p>
+ <label>Latitude<input name="lat" type="number" min="49" max="61" step="any" required placeholder="51.5000"></label>
+ <label>Longitude<input name="lon" type="number" min="-9" max="3" step="any" required placeholder="-0.1200"></label>
+ <a hidden target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">Check this pin on Google Maps</a>
+ <label><input type="checkbox" required> I verified this public shop location. It may appear on the map after approval.</label>
+ <button>Save pin and check places</button><p role="status"></p></fieldset>`;
+ const lat=pin.elements.lat,lon=pin.elements.lon,link=pin.querySelector('a');
+ const button=pin.querySelector('button'),msg=pin.querySelector('[role=status]');
+ function changed(){
+  pin.querySelector('[type=checkbox]').checked=false;
+  link.hidden=!(lat.validity.valid&&lon.validity.valid);
+  if(!link.hidden)link.href='https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(lat.valueAsNumber+','+lon.valueAsNumber);
+  else link.removeAttribute('href');
+ }
+ lat.oninput=lon.oninput=changed;
+ pin.onsubmit=async event=>{
+  event.preventDefault();
+  if(button.disabled||!pin.reportValidity())return;
+  if(!confirm('Confirm public pin for '+row.business_name+' at '+lat.value+', '+lon.value+'? This does not approve the listing.'))return;
+  const seq=version;
+  pin.querySelector('fieldset').disabled=true;
+  try{
+   const result=await api('/rest/v1/rpc/confirm_bakery_pin',{p_bid:row.id,p_lat:lat.valueAsNumber,p_lon:lon.valueAsNumber});
+   if(seq!==version)return;
+   await loadReviews();
+   if(token&&version===seq+1)notice.textContent=row.business_name+' — '+result;
+  }catch{
+   if(seq===version)msg.textContent='Pin unconfirmed. Refresh reviews before trying again.';
+  }
+ };
+ el.append(pin);
+}
 function application(row){
  const el=card(row.blocked?'waiting':'applications',row.business_name,[row.business_type,row.location,row.category,row.website,row.email,row.public_phone,row.service_24_hours?'24-hour service':'',row.description].filter(Boolean).join('\n'));
  const form=byId('review').content.firstElementChild.cloneNode(true);
@@ -166,7 +201,10 @@ function application(row){
   form.querySelector('option[value=approved]').remove();
   form.querySelectorAll('input[type=checkbox]').forEach(input=>input.parentElement.remove());
   type.textContent=row.blocked?'Waiting · no checkout':'Reserved · awaiting payment';
-  if(row.blocked){
+  if(row.blocked==='Confirm public premises'&&row.business_type==='physical'&&row.trade==='bakery'){
+   type.textContent='Location check needed before reserving a place';
+   pinReview(el,row);
+  }else if(row.blocked){
    const details=document.createElement('details'),title=document.createElement('summary'),reason=document.createElement('p');
    title.textContent='Full areas or offer limit';
    reason.textContent=row.blocked;details.append(title,reason);el.append(details);
@@ -230,7 +268,9 @@ cap.onsubmit=async event=>{
   const data=await api('/rest/v1/rpc/trade_dashboard',{p_town:town,p_trade:trade,p_limit:null});
   if(seq!==capVersion)return;
   checked=data;
-  capInfo.textContent=data.town+' · '+data.trade+' — '+data.taken+' of '+data.places+' places in use. '+data.waiting+' waiting across this area.';
+  capInfo.textContent=data.trade==='bakery'?
+    data.town+' — '+data.places+' per one-mile shop area and '+data.places+' mobile places per town. '+data.taken+' total reservations across both groups. '+data.waiting+' awaiting checks or space.':
+    data.town+' · '+data.trade+' — '+data.taken+' of '+data.places+' places in use. '+data.waiting+' waiting across this area.';
   total.min=String(data.places+1);total.value=total.min;panel.hidden=false;
  }catch{if(seq===capVersion)capInfo.textContent='Could not check places. Sign in again.';}
 };
