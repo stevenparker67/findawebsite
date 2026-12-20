@@ -2,7 +2,7 @@ name: Local category limits and nearby search
 on:
   push:
     branches: [stage-launch-batch]
-    paths: ['staging/bakery-queue.sql','tests/bakery-queue.sql','tests/trade-baseline.sql','tests/nearby.test.cjs','tests/location-privacy-browser.py','.github/workflows/bakery-stage.yml']
+    paths: ['reviews.html','tests/feedback-browser.py','staging/bakery-queue.sql','tests/bakery-queue.sql','tests/trade-baseline.sql','tests/nearby.test.cjs','tests/location-privacy-browser.py','.github/workflows/bakery-stage.yml']
 permissions:
   contents: read
 jobs:
@@ -27,3 +27,4 @@ jobs:
       - run: node --test tests/nearby.test.cjs
       - run: python3 -m pip install playwright==1.56.0
       - run: python3 tests/location-privacy-browser.py
+      - run: CHROME_BIN=/usr/bin/google-chrome python3 tests/feedback-browser.py

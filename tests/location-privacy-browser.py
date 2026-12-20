@@ -39,6 +39,9 @@ with sync_playwright() as pl:
     def route(r):
         u=urlsplit(r.request.url)
         if u.hostname=="localhost":
+            if u.path=="/data/uk-amenities/manifest.json":return r.fulfill(status=404)
+            if u.path=="/data/london-amenities.json":
+                return r.fulfill(json={"places":[dict(name=f"Pharmacy {i}",category="pharmacy",lat=51.50+i*.0001,lon=0) for i in range(1,7)]})
             if u.path=="/index.html":return r.fulfill(body=html,content_type="text/html",headers={"Content-Security-Policy":csp})
             if u.path=="/service-areas.js":return r.fulfill(body=areas,content_type="application/javascript")
             if u.path=="/data/uk-sports/manifest.json":return r.fulfill(json={"schema":1,"tiles":{}})
@@ -94,5 +97,22 @@ with sync_playwright() as pl:
     expect(radius).to_be_disabled();expect(clear).to_be_hidden()
     assert p.evaluate("document.documentElement.scrollWidth<=innerWidth+1")
     assert not errors,errors
+    # Six nearby essential results even though the paid directory has no pharmacies.
+    p.add_init_script("""
+    const bounds={getNorth:()=>51.51,getSouth:()=>51.49,getWest:()=>-.01,getEast:()=>.01,
+       contains:()=>true,getCenter:()=>({lat:51.5,lng:0})};
+    function layer(){return {addTo(){return this},bindPopup(){return this},clearLayers(){}}}
+    window.qaMarkers=0;
+    window.L={map:()=>({setView(){return this},fitBounds(){},getZoom:()=>14,getBounds:()=>bounds}),
+      latLngBounds:()=>bounds,layerGroup:layer,tileLayer:layer,marker:layer,divIcon:()=>({}),
+      circleMarker:()=>{window.qaMarkers++;return layer()}};
+    """)
+    p.reload()
+    p.select_option("#amenity-type","pharmacy")
+    p.click("#load-amenities")
+    expect(p.locator("#nearest-list li")).to_have_count(6)
+    assert p.evaluate("window.qaMarkers")==6
+    assert not errors,errors
+    print("PASS: all six synthetic pharmacies were listed and marked independently of advertisers")
     browser.close()
 print("PASS: permission-callback cancellation, distance filtering, clearing and resetting location, denial and invalid coordinates; no location stored in browser storage.")
