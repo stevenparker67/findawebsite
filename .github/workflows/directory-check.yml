@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main, check-guest-offers, check-mobile-script-policy, qa-region-confirmation-20261221]
-    paths: ['tools/build_directory.py', '*.html', '*.js', '.github/workflows/directory-check.yml']
+    paths: ['tools/build_directory.py', '*.html', '*.js', 'tests/referral-consent.test.cjs', '.github/workflows/directory-check.yml']
 permissions:
   contents: read
 jobs:
@@ -18,7 +18,10 @@ jobs:
             /*.html
             /*.js
             /tools/build_directory.py
+            /tests/referral-consent.test.cjs
           sparse-checkout-cone-mode: false
+      - name: Verify optional referral consent without network access
+        run: node --test tests/referral-consent.test.cjs
       - run: python3 -m pip install playwright==1.56.0 Pillow
       - name: Exercise seven pages with isolated responses
         run: |
