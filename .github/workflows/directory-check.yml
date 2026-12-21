@@ -2,7 +2,7 @@ name: Check directory journeys
 on:
   workflow_dispatch:
   push:
-    branches: [main, check-guest-offers, check-mobile-script-policy]
+    branches: [main, check-guest-offers, check-mobile-script-policy, qa-region-confirmation-20261221]
     paths: ['tools/build_directory.py', '*.html', '*.js', '.github/workflows/directory-check.yml']
 permissions:
   contents: read
@@ -114,6 +114,14 @@ jobs:
                p.set_input_files('#business-picture',dict(name='test.png',mimeType='image/png',buffer=photo.getvalue()))
                p.wait_for_selector('#photo-preview')
               upload();p.click('#remove-photo');assert p.is_hidden('#photo-preview');upload()
+              # Test both choices in the real whole-region confirmation.
+              p.once('dialog',lambda dialog: dialog.dismiss())
+              p.click('button[type=submit]')
+              p.get_by_text('Check your service areas before submitting. Nothing has been sent.',exact=True).wait_for()
+              def confirm_regions(dialog):
+               assert dialog.type=='confirm' and 'Do you serve every town' in dialog.message,dialog.message
+               dialog.accept()
+              p.once('dialog',confirm_regions)
               p.click('button[type=submit]');p.get_by_text('You’re on the free waiting list',exact=False).wait_for()
               for term in ['3','6']:
                p.goto('http://localhost/register.html#guest='+term+'.'+invite)
