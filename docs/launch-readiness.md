@@ -57,4 +57,16 @@ Use this checklist to avoid repeating verified work. A checked item means the st
 ## Launch promotion
 
 - [ ] Confirm launch date and remove preview language only when launch gates are met.
-- [ ] Prepare no-cost launch promotion, including Daily Shipped, and measure referral results. No submissions yet.
+- [x] Prepared £0 launch promotion plan (below), including a referral measurement plan. No submissions or spending. Actual results can only be measured once promotion starts.
+
+### No-cost launch promotion plan
+
+Publish only after public-launch gates are met. Keep paid advertising paused if live billing is not ready.
+
+- Daily Shipped: https://dailyshipped.com/submit — free listing verified on 26 December. Sign-in required, editorial review, one listing per site. Use the canonical domain, existing logo and accurate product summary; verify ownership if needed. Do not submit while preview-only.
+- Product Hunt: https://help.producthunt.com/en/articles/17734646-8-launch-faq-and-myths — free maker submission verified on 26 December. Use an existing verified personal account, product URL, name, tagline, description, launch tag, logo and at least one actual screenshot. Homepage placement is not guaranteed.
+- Facebook and Pinterest: reuse the existing posts/QR artwork and replace any outdated GitHub Pages URLs with https://findukbusiness.co.uk/. Publish to existing accounts only, without paid boosts.
+- Suggested launch tagline: Find UK businesses, everyday essentials and local places in one app.
+- Suggested description: Find UK Business helps people discover independent UK businesses and nearby essentials using category and location search, nationwide map data and direct website links. Businesses can apply for a listing; applications are reviewed before publication. The first 50 eligible independent businesses in each area may qualify for 12 months of free advertising. Coverage varies by area.
+- Measurement: record baseline and then 7-day and 30-day opted-in visits and applications in the existing admin discovery report, plus approved listings. Use `https://findukbusiness.co.uk/?utm_source=facebook` for Facebook, `?utm_source=qr` for QR and `?utm_source=other` where external sites allow tagged links. Pinterest and external directories currently share the “Other websites” bucket; use any platform-provided outbound click reports to distinguish them, rather than claiming precise attribution. Counts are consent-based estimates and not unique-user counts. No tracking expansion or paid ads.
+- Actual publication and referral review: wait for public launch; no launch directory submission or social post has been made by this review.
