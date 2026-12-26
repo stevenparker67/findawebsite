@@ -4,11 +4,13 @@ on:
     paths:
       - 'billing/**'
       - 'tests/billing-adapter.mjs'
+      - 'tests/billing-stage-gateway.mjs'
       - '.github/workflows/billing-adapter.yml'
   pull_request:
     paths:
       - 'billing/**'
       - 'tests/billing-adapter.mjs'
+      - 'tests/billing-stage-gateway.mjs'
       - '.github/workflows/billing-adapter.yml'
   workflow_dispatch:
 permissions:
@@ -23,3 +25,4 @@ jobs:
         with:
           node-version: '24'
       - run: node tests/billing-adapter.mjs
+      - run: node tests/billing-stage-gateway.mjs
