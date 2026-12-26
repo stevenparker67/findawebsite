@@ -48,7 +48,20 @@ export function checkoutParameters(offer,c,nowSeconds) {
 // Return canonical positive payment facts only. Failure/cancellation events never
 // create a paid period or erase an existing paid period. Unsupported/malformed events
 // return null and must be reported/reconciled by the future server handler.
-export function normalizePaymentEvent(event,c,offer=null,lineItems=null) {
+// For invoice.paid the caller must retrieve the invoice's payments from Stripe
+// with data.payment.payment_intent expanded. Modern invoice objects no longer
+// expose paid_out_of_band, so a paid status alone cannot prove a Stripe charge.
+function paidThroughStripe(invoice,proof,c) {
+  if(proof?.has_more!==false||!Array.isArray(proof.data)||proof.data.length!==1)return false;
+  const p=proof.data[0],pi=p?.payment?.payment_intent;
+  return valid(p?.id,'inpay_')&&id(p.invoice)===invoice.id&&p.livemode===c.livemode&&
+    p.currency==='gbp'&&p.status==='paid'&&p.amount_paid===invoice.amount_paid&&
+    p.amount_requested===invoice.amount_due&&p.payment?.type==='payment_intent'&&
+    valid(pi?.id,'pi_')&&pi.livemode===c.livemode&&pi.status==='succeeded'&&
+    pi.currency==='gbp'&&pi.amount_received===invoice.amount_paid&&invoice.amount_paid>0;
+}
+
+export function normalizePaymentEvent(event,c,offer=null,lineItems=null,invoicePayments=null) {
   if(!configOK(c)||event?.livemode!==c.livemode||!valid(event.id,'evt_')||!ts(event.created))return null;
   const o=event.data?.object;
   if(!o||o.livemode!==c.livemode||o.currency!=='gbp')return null;
@@ -77,7 +90,7 @@ export function normalizePaymentEvent(event,c,offer=null,lineItems=null) {
   if(event.type!=='invoice.paid'||!valid(o.id,'in_')||o.status!=='paid'||o.paid_out_of_band||
     o.lines?.has_more!==false||o.lines?.data?.length!==1||
     !['subscription_create','subscription_cycle'].includes(o.billing_reason)||
-    o.amount_due!==o.amount_paid)return null;
+    o.amount_due!==o.amount_paid||!paidThroughStripe(o,invoicePayments,c))return null;
   const l=o.lines.data[0],details=l.parent?.subscription_item_details;
   const price=id(l.pricing?.price_details?.price),plan=planFor(price,c);
   if(!plan||!details||details.proration!==false||id(details.subscription)!==sub||
