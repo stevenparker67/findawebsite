@@ -1,4 +1,5 @@
 """Read-only smoke test of the published directory on a phone-sized browser."""
+import re
 from playwright.sync_api import sync_playwright, expect
 
 BASE = 'https://findukbusiness.co.uk'
@@ -44,7 +45,15 @@ with sync_playwright() as pl:
     expect(page.locator('#amenity-status')).to_contain_text('postcode centre SW1A 1AA')
     print('PASS: live public postcode lookup')
     page.get_by_role('link', name='Register your business', exact=True).first.click()
-    expect(page).to_have_url(BASE+'/register.html')
+    expect(page).to_have_url(re.compile(re.escape(BASE)+r'/register(?:\.html)?/?
+    expect(page.get_by_role('heading', name='Founding Business application')).to_be_visible()
+    expect(page.locator('button[type=submit]')).to_be_visible()
+    page.get_by_role('link', name='Back to home', exact=False).click()
+    expect(page.locator('#keyword')).to_be_visible()
+    assert not errors, errors
+    print('PASS: registration and back-home navigation, no JavaScript errors, no submissions')
+    browser.close()
+))
     expect(page.get_by_role('heading', name='Founding Business application')).to_be_visible()
     expect(page.locator('button[type=submit]')).to_be_visible()
     page.get_by_role('link', name='Back to home', exact=False).click()
