@@ -20,7 +20,8 @@ Use this checklist to avoid repeating verified work. A checked item means the st
 - [x] Paid registrations remain paused in registration and database flow, with no live payments or subscriptions recorded at this review.
 - [x] Legacy webhook fails safely on unexpected successful live checkout instead of changing listing payment state. Isolated test cases covered test checkout, live checkout, invalid signature, unsupported method, unrelated event, invalid listing reference, unpaid checkout and storage failure. Deployed edge function version 14; actual endpoint GET returned 405 and invalid signature returned 400.
 - [x] Anonymous and ordinary signed-in users cannot write to sandbox payment ledger RPCs.
-- [ ] Complete sandbox end-to-end Stripe lifecycle evidence covering introductory offer, monthly/annual renewal, cancellation to period end, failure, duplicate/reordered events and expiry.
+- [x] Rolled-back isolated billing ledger test verified the monthly introductory offer, annual plan, both checkout/invoice event orders, duplicate and conflicting events, monthly renewal, expiry boundaries, and rejection of a 99p renewal. No real payments or permanent test records.
+- [ ] Complete sandbox Stripe webhook delivery end to end, especially cancellation and failed-renewal events. The isolated ledger test is not a Stripe delivery test.
 - [ ] Prepare and verify live-mode equivalents before enabling paid registration. Never take real payments during sandbox testing.
 
 ## Map
@@ -37,7 +38,8 @@ Use this checklist to avoid repeating verified work. A checked item means the st
 - [x] Terms and privacy draft updated to reflect free periods, no automatic free-to-paid conversion, paused paid registration, public contact fields and map services. Registration now has a notice linking to terms and privacy before submission.
 - [ ] Confirm final operator/contact details, lawful bases, actual retention schedule, international transfers, refund/cancellation terms and ICO requirements. Legal pages remain development drafts until reviewed.
 - [ ] Complete keyboard, contrast, mobile layout and accessibility checks.
-- [ ] Verify current public deployment of all changed pages and complete main search, registration navigation and map smoke tests.
+- [x] Verified current public deployment of Admin, terms, privacy and registration pages on the custom domain. Live public REST API returned both approved listings, hid the pending applicant and denied private email access.
+- [ ] Complete main search UI, registration navigation and map interaction smoke tests on mobile.
 
 ## Launch promotion
 
