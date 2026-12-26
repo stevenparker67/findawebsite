@@ -30,6 +30,9 @@ button:disabled{opacity:.6}
 <p>To measure a QR code, use <strong style="overflow-wrap:anywhere">https://findukbusiness.co.uk/?utm_source=qr</strong> as its destination.</p>
 </details>
 <button id="refresh">Refresh reviews</button>
+<h2 id="applications-heading">Business applications</h2>
+<p>Newest applications first. Check the first town carefully. Spelling determines which group of 50 applies. All online applicants share UK Online. Founding approval starts 12 months free. Paid listings keep their existing payment terms. Decisions are recorded and final here.</p>
+<div id="applications"></div>
 <details id="invitations" style="margin:1rem 0">
 <summary style="cursor:pointer;font-weight:700;font-size:1.2rem">Invite a friend</summary>
 <p>Choose the free period before sharing. It starts on approval and uses no founding place. Local trade limits still apply.</p>
@@ -88,9 +91,7 @@ button:disabled{opacity:.6}
 <h2>Free waiting list</h2>
 <p>Applications move up in order when all their areas have room. Refresh reviews after a decision. Contact promoted applicants yourself. No automatic email is sent.</p>
 <div id="waiting"></div>
-<h2>Business applications</h2>
-<p>Check the first town carefully. Spelling determines which group of 50 applies. All online applicants share UK Online. Founding approval starts 12 months free. Paid listings keep their existing payment terms. Decisions are recorded and final here.</p>
-<div id="applications"></div>
+
 <h2>Latest feedback</h2><p>Showing up to 100 recent reports.</p>
 <div id="reports"></div></main>
 <template id="review"><form>
@@ -467,7 +468,10 @@ function clearSession(){
  clearCheck();cap.reset();byId('waiting').replaceChildren();byId('raised').replaceChildren();
  byId('source-results').replaceChildren();byId('discovery-panel').open=false;
  version++;token='';main.hidden=true;login.hidden=false;login.reset();
- byId('applications').replaceChildren();byId('reports').replaceChildren();notice.textContent='';
+ byId('applications').replaceChildren();byId('applications-heading').textContent='Business applications';byId('reports').replaceChildren();notice.textContent='';
+}
+function pendingNewestFirst(rows){
+ return rows.filter(row=>!row.blocked).sort((a,b)=>(Date.parse(b.created_at)||0)-(Date.parse(a.created_at)||0));
 }
 async function loadReviews(){
  const current=++version;
@@ -478,9 +482,12 @@ async function loadReviews(){
   const rows=queue.applications;
   byId('waiting').textContent=rows.some(r=>r.blocked)?'':'Nobody waiting.';
   byId('raised').textContent=queue.limits.map(r=>r.town+' · '+r.trade+' — '+r.places).join('\n')||'No increases yet.';
-  byId('applications').textContent=rows.some(r=>!r.blocked)?'':'No applications awaiting review here.';
+  const pending=pendingNewestFirst(rows);
+  byId('applications-heading').textContent='Business applications · '+pending.length+' awaiting review';
+  byId('applications').textContent=pending.length?'':'No applications awaiting review here.';
   byId('reports').textContent=reports.length?'':'No feedback yet.';
-  rows.forEach(application);
+  pending.forEach(application);
+  rows.filter(row=>row.blocked).forEach(application);
   reports.forEach(row=>card('reports',row.town+' · '+row.topic+' · '+row.outcome,new Date(row.created_at).toLocaleString('en-GB')+'\n'+row.comments));
   main.hidden=false;login.hidden=true;notice.textContent='';loadSources();
   clearReminders();loadReminders();resetManagement();if(management.open)loadListings();
