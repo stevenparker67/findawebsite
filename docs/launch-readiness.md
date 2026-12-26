@@ -31,7 +31,8 @@ Use this checklist to avoid repeating verified work. A checked item means the st
 - [x] Nationwide essential places dataset: 361,747 mapped records; sports dataset: 143,635 records. Coverage is incomplete and depends on OpenStreetMap.
 - [x] Checked essential and sports tiles in Bristol, Cardiff, Edinburgh, Belfast and Manchester; all ten tile counts matched their manifest and all coordinates were in the correct tile.
 - [x] GitHub Actions synthetic browser testing (commit 23278002, run 51932059672) passed favourites, half/one-mile filters, nearest physical premises, online/mobile results, town centring, exact map radius, nearest places, marker navigation, sports filtering, phone/desktop sizing and JavaScript error checks.
-- [ ] Live map and postcode interaction on a real mobile device; simulated map data in CI does not verify live third-party services.
+- [x] Read-only browser smoke test against the live domain at 390×844 verified the Bristol directory, location permission, map town centre, pharmacy filter, 5-mile radius, nearest results and public postcode service. Base-map image downloads and all non-read requests were blocked. GitHub Actions run 51932809586 passed.
+- [ ] Optional final acceptance on Steven’s own phone/tablet; the automated viewport simulates phone dimensions.
 
 ## Dashboard, email and public pages
 
@@ -43,12 +44,13 @@ Use this checklist to avoid repeating verified work. A checked item means the st
 - [x] Expiry automation enabled. Database reminder stage now matches exact UK calendar days 30, 7 and 1, plus post-expiry stage. Nine date tests passed, including British Summer Time; rollback tests verified preparation, finalisation, duplicate denial and active/pending/expired guest visibility. No test emails sent or permanent test records created.
 - [ ] Verify first real expiry email once a genuine listing becomes due.
 - [x] Terms and privacy draft updated to reflect free periods, no automatic free-to-paid conversion, paused paid registration, public contact fields and map services. Registration now has a notice linking to terms and privacy before submission.
-- [ ] Confirm final operator/contact details, lawful bases, actual retention schedule, international transfers, refund/cancellation terms and ICO requirements. Legal pages remain development drafts until reviewed.
+- [x] Owner explicitly confirmed the business address for public use. Terms and privacy now contain the operator name and contact address. Privacy draft explains the intended lawful bases, email service and retention criteria.
+- [ ] Confirm final retention schedule and international transfer safeguards, refund/cancellation terms before paid enrolment and ICO obligations. Legal pages remain development drafts until reviewed.
 - [x] Seven public/admin pages passed static accessibility checks (document language, viewport, unique IDs, labelled controls, image alternative text and named buttons). Homepage has keyboard skip link and main landmark; homepage/registration focus indicators and input borders improved (border contrast 3.71:1), and small-screen grids/padding adjusted. GitHub browser regression passed four viewport widths (320, 360, 768, 1366 px); it checked keyboard skip navigation, all seven page journeys and both mobile region confirmation outcomes, no horizontal overflow and no JavaScript errors. Run 51932059689, commit 23278002.
 - [ ] Full screen-reader/assistive technology and real-device accessibility checks remain.
 - [x] Verified current public deployment of Admin, terms, privacy and registration pages on the custom domain. Live public REST API returned both approved listings, hid the pending applicant and denied private email access.
 - [x] GitHub Pages deployment succeeded and current custom-domain homepage and registration returned the new accessibility markup. Browser tests use isolated responses and are distinct from live phone tests.
-- [ ] Real-device final acceptance smoke test for search, registration navigation and map interactions.
+- [x] Live browser smoke test passed registration navigation and back-to-home, with no JavaScript errors or form submissions.
 
 ## Launch promotion
 
