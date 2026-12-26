@@ -166,6 +166,26 @@ with sync_playwright() as pl:
     assert set(page.locator('#amenity-radius option').evaluate_all('(opts)=>opts.map(o=>o.value)'))=={'','0.5','1','5','10'}
     print('PASS: exact map-centred radius filtering, distance-ranked nearest places, marker navigation and sports filtering')
 
+    # A home visit does not make a foot-care business a home and garden trade.
+    page.click('#reset-directory')
+    page.evaluate("""() => {window.qaRows=[
+        {id:'70000000-0000-4000-8000-000000000021',business_name:'QA Foot Care',category:'Foot care',location:'London',business_type:'mobile',description:'Home visits across London',website:'https://example.org'},
+        {id:'70000000-0000-4000-8000-000000000022',business_name:'QA Home Gifts',category:'Shopping | Home & Gifts | Home & Garden | Home Accessories | Kitchen Decor',location:'UK Online',business_type:'online',description:'Gifts',website:'https://example.org'},
+        {id:'70000000-0000-4000-8000-000000000023',business_name:'QA Catering',category:'Catering- EVENTS',location:'London',business_type:'mobile',description:'Home parties',website:'https://example.org'},
+        {id:'70000000-0000-4000-8000-000000000024',business_name:'QA Structural Engineers',category:'Structural Engineers',location:'Bristol',business_type:'physical',description:'Residential home extension engineering',website:'https://example.org'},
+        {id:'70000000-0000-4000-8000-000000000025',business_name:'QA Home Care',category:'Home care',location:'London',business_type:'mobile',description:'Care visits',website:'https://example.org'}
+    ]}""")
+    for category,expected in [ ('Home & Garden',{'QA Home Gifts'}),('Health',{'QA Foot Care','QA Home Care'}),('Food & Drink',{'QA Catering'}),('Professional & Finance',{'QA Structural Engineers'}),('Shopping',{'QA Home Gifts'}) ]:
+        page.get_by_role('button',name=category,exact=True).click()
+        expect(page.locator('#results .business h3')).to_have_count(len(expected))
+        page.wait_for_function('(expected)=>JSON.stringify([...document.querySelectorAll("#results .business h3")].map(e=>e.textContent).sort())===JSON.stringify(expected.sort())',arg=list(expected))
+        assert set(names())==expected,names()
+    page.get_by_role('button',name='All categories',exact=True).click()
+    page.fill('#keyword','home visits')
+    page.click('#search-directory')
+    expect(page.locator('#results .business h3')).to_have_text('QA Foot Care')
+    print('PASS: category buttons use the registered trade, and free-text searches still match descriptions')
+
     assert page.evaluate('document.documentElement.scrollWidth<=innerWidth+1')
     page.set_viewport_size({'width':1366,'height':900})
     assert page.evaluate('document.documentElement.scrollWidth<=innerWidth+1')
