@@ -187,7 +187,7 @@ function application(row){
  const founding=!months && row.founding_requested!==false;
  const approval=months?'Approve '+months+' months free':founding?'Approve 12 months free':'Approve paid listing';
  const type=document.createElement('strong');
- type.textContent=months?'Friend · '+months+' months free · separate from founding places':founding?'Founding Business · 12 months free':'Paid listing · no free allocation';
+ type.textContent=months?'Friend · '+months+' months free · separate from founding places':founding?'Founding request · 12 months free if eligible':'Paid listing · no free allocation';
  el.append(type);
  form.querySelector('option[value=approved]').textContent=approval;
  const unpaid=!months && !founding && row.payment_status!=='paid';
@@ -208,6 +208,15 @@ function application(row){
    el.append(note);
   }
  }else if(row.was_waiting) type.textContent+=' · Released from waiting list';
+ if(founding && !row.blocked){
+  const label=document.createElement('label'),box=document.createElement('input');
+  box.type='checkbox';box.name='independent';
+  label.append(box,' I checked ownership and confirmed this is a small, independent UK business.');
+  const guidance=document.createElement('small');
+  guidance.textContent='Large companies, corporate groups and national referral networks cannot use a free place. If unsure, leave the application pending. Record your evidence in the reason below.';
+  label.append(document.createElement('br'),guidance);
+  form.querySelector('[name=listing]').parentElement.after(label);
+ }
  let photoChecked=null;
  if(row.has_photo && !row.blocked && !unpaid){
   const note=document.createElement('p');
@@ -238,11 +247,15 @@ function application(row){
   if(button.disabled)return;
   if(!reason){msg.textContent='Enter a reason.';return;}
   if(decision==='approved'&&!checks.every(Boolean)){msg.textContent='Complete all three checks before approval.';return;}
+  const freeApproval=decision==='approved' && founding;
+  if(freeApproval && !values.has('independent')){msg.textContent='Check ownership and eligibility before awarding a free place.';return;}
+  const record=freeApproval?'Small independent UK business verified. '+reason:reason;
+  if(record.length>2000){msg.textContent='Shorten your reason by '+(record.length-2000)+' characters to include the eligibility check.';return;}
   if(decision==='approved' && photoChecked && (photoChecked.disabled||!photoChecked.checked)){msg.textContent='View and check the photo before approving.';return;}
   if(!confirm((decision==='approved'?approval+' for ':'Reject ')+row.business_name+'?'))return;
   button.disabled=true;
   try{
-   await api('/rest/v1/rpc/review_business',{p_id:row.id,p_decision:decision,p_reason:reason,p_identity:checks[0],p_contact:checks[1],p_listing:checks[2]});
+   await api('/rest/v1/rpc/review_business',{p_id:row.id,p_decision:decision,p_reason:record,p_identity:checks[0],p_contact:checks[1],p_listing:checks[2]});
    el.textContent=row.business_name+' — '+decision+'. Refresh reviews for available places.';
   }catch(error){msg.textContent=error.message==='full'?'All 50 places have been allocated. The application is still pending.':'Decision unconfirmed. Refresh before trying again.';button.disabled=false;}
  };
