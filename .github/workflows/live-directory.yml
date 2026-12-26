@@ -1,0 +1,20 @@
+name: Read-only live directory smoke test
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['tests/live-directory.py', '.github/workflows/live-directory.yml']
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: tests/live-directory.py
+          sparse-checkout-cone-mode: false
+      - run: python3 -m pip install playwright==1.56.0
+      - run: python3 tests/live-directory.py
