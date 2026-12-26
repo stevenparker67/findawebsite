@@ -12,7 +12,9 @@ Use this checklist to avoid repeating verified work. A checked item means the st
 - [x] Rolled-back database test denied missing and empty evidence and confirmed valid evidence allocated a slot. No applicant or allocation changed during the test.
 - [x] Anonymous and ordinary signed-in roles cannot read registration emails, write approval or expiry fields, or update/insert/delete business records directly.
 - [x] Ordinary signed-in role was denied review history, approval and private discovery reports.
-- [ ] Remaining security regression coverage: authenticated cross-business operations, guest expiry, all privileged RPCs, full secret scan and live public browser testing.
+- [x] Rolled-back regression tests confirmed unauthorized users cannot invoke eight additional admin RPCs, forge approval/owner/payment/expiry fields through registration, use a paid or guest invitation bypass, or overwrite an existing listing ID. Active guest listing visible, expired and pending guest listings hidden.
+- [x] Scanned all 33 current repository source/configuration/documentation files identified from the public Git tree for common private key, Stripe, Supabase, GitHub, AWS and JWT credential patterns. No matches found. This does not cover deleted history or credentials outside the repository.
+- [ ] Final review of intentional public RPC abuse limits and outstanding Supabase advisory settings.
 - [ ] Resolve remaining application-specific verification issues separately from development.
 
 ## Payments
@@ -21,26 +23,32 @@ Use this checklist to avoid repeating verified work. A checked item means the st
 - [x] Legacy webhook fails safely on unexpected successful live checkout instead of changing listing payment state. Isolated test cases covered test checkout, live checkout, invalid signature, unsupported method, unrelated event, invalid listing reference, unpaid checkout and storage failure. Deployed edge function version 14; actual endpoint GET returned 405 and invalid signature returned 400.
 - [x] Anonymous and ordinary signed-in users cannot write to sandbox payment ledger RPCs.
 - [x] Rolled-back isolated billing ledger test verified the monthly introductory offer, annual plan, both checkout/invoice event orders, duplicate and conflicting events, monthly renewal, expiry boundaries, and rejection of a 99p renewal. No real payments or permanent test records.
-- [ ] Complete sandbox Stripe webhook delivery end to end, especially cancellation and failed-renewal events. The isolated ledger test is not a Stripe delivery test.
+- [x] Independently matched 21 previously received sandbox lifecycle events to Stripe delivery-success records: 10 subscription updates, 8 paid invoices, 2 cancellations, and 1 failed invoice. All matched events were test-mode and had no pending webhooks. Cancelled paid subscriptions retained access within the original period; failed invoice was unconfirmed with no paid access. Isolated ledger tests remain separate evidence.
 - [ ] Prepare and verify live-mode equivalents before enabling paid registration. Never take real payments during sandbox testing.
 
 ## Map
 
 - [x] Nationwide essential places dataset: 361,747 mapped records; sports dataset: 143,635 records. Coverage is incomplete and depends on OpenStreetMap.
 - [x] Checked essential and sports tiles in Bristol, Cardiff, Edinburgh, Belfast and Manchester; all ten tile counts matched their manifest and all coordinates were in the correct tile.
-- [ ] Live mobile map interaction, category selection, local search/radius, geolocation, directions links and postcode/town centre smoke tests.
+- [x] GitHub Actions synthetic browser testing (commit 23278002, run 51932059672) passed favourites, half/one-mile filters, nearest physical premises, online/mobile results, town centring, exact map radius, nearest places, marker navigation, sports filtering, phone/desktop sizing and JavaScript error checks.
+- [ ] Live map and postcode interaction on a real mobile device; simulated map data in CI does not verify live third-party services.
 
 ## Dashboard, email and public pages
 
 - [x] Admin dashboard and private listing activity reporting exist. Expiry reminders have a private delivery register and launch-gated queue.
 - [x] Rolled-back database tests verified website clicks, views, phone taps and valid mapped directions, denied activity for pending listings or unmapped directions, and confirmed private report issuance, accurate statistics, invalid code denial and revoked code denial. No test activity, location or report codes were saved.
-- [ ] Verify the public click/view counters and private report page in the live browser UI.
-- [ ] Verify automatic registration alerts and reminder delivery without emailing real businesses during a simulated test.
+- [x] GitHub browser suite exercised the private report page with simulated response, closing the report and verifying displayed website count at four viewport widths. Live counter and report database tests are recorded above.
+- [ ] Live report page access smoke test with an authorised report code (avoid generating real report codes unnecessarily).
+- [x] Registration alerts: 46 queued, 46 marked sent, zero pending. Latest three alert subjects matched the Gmail Sent and Inbox copies and sole intended recipient.
+- [x] Expiry automation enabled. Database reminder stage now matches exact UK calendar days 30, 7 and 1, plus post-expiry stage. Nine date tests passed, including British Summer Time; rollback tests verified preparation, finalisation, duplicate denial and active/pending/expired guest visibility. No test emails sent or permanent test records created.
+- [ ] Verify first real expiry email once a genuine listing becomes due.
 - [x] Terms and privacy draft updated to reflect free periods, no automatic free-to-paid conversion, paused paid registration, public contact fields and map services. Registration now has a notice linking to terms and privacy before submission.
 - [ ] Confirm final operator/contact details, lawful bases, actual retention schedule, international transfers, refund/cancellation terms and ICO requirements. Legal pages remain development drafts until reviewed.
-- [ ] Complete keyboard, contrast, mobile layout and accessibility checks.
+- [x] Seven public/admin pages passed static accessibility checks (document language, viewport, unique IDs, labelled controls, image alternative text and named buttons). Homepage has keyboard skip link and main landmark; homepage/registration focus indicators and input borders improved (border contrast 3.71:1), and small-screen grids/padding adjusted. GitHub browser regression passed four viewport widths (320, 360, 768, 1366 px); it checked keyboard skip navigation, all seven page journeys and both mobile region confirmation outcomes, no horizontal overflow and no JavaScript errors. Run 51932059689, commit 23278002.
+- [ ] Full screen-reader/assistive technology and real-device accessibility checks remain.
 - [x] Verified current public deployment of Admin, terms, privacy and registration pages on the custom domain. Live public REST API returned both approved listings, hid the pending applicant and denied private email access.
-- [ ] Complete main search UI, registration navigation and map interaction smoke tests on mobile.
+- [x] GitHub Pages deployment succeeded and current custom-domain homepage and registration returned the new accessibility markup. Browser tests use isolated responses and are distinct from live phone tests.
+- [ ] Real-device final acceptance smoke test for search, registration navigation and map interactions.
 
 ## Launch promotion
 
