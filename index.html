@@ -38,7 +38,7 @@ input, button {
   border-radius: 10px;
   font-size: 16px;
 }
-input { border: 1px solid #ccd5df; }
+input { border: 1px solid #73879a; }
 button {
   background: #087d65;
   color: white;
@@ -72,7 +72,7 @@ footer {
   padding: 20px;
   font-size: 13px;
 }
-.category-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.category-grid button{background:white;color:#183047;border:1px solid #ccd5df;margin:0;padding:12px 4px;min-height:78px;font-size:14px}.category-grid button[aria-pressed="true"]{border:2px solid #087d65;background:#e6f6ef}.category-grid span{display:block;font-size:24px;margin-bottom:5px}
+.category-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.category-grid button{background:white;color:#183047;border:1px solid #73879a;margin:0;padding:12px 4px;min-height:78px;font-size:14px}.category-grid button[aria-pressed="true"]{border:2px solid #087d65;background:#e6f6ef}.category-grid span{display:block;font-size:24px;margin-bottom:5px}
 .save-business{display:block;background:white;color:#183047;border:1px solid #ccd5df;min-height:44px;margin-top:14px;font-weight:600;text-align:center}
 .save-business[aria-pressed="true"],#show-favourites[aria-pressed="true"]{background:#e6f6ef;color:#07503c;border:1px solid #087d65}
 #show-favourites,#clear-favourites,#remove-unavailable{background:white;color:#183047;border:1px solid #ccd5df}
@@ -80,16 +80,24 @@ footer {
 .route-links{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}
 .route-links small{width:100%;font-size:13px;color:#183047}
 .route-links a,.business .route-links a,.leaflet-popup-content .route-links a{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;min-height:44px;background:#e3f5ed;color:#07503c;border:1px solid #84bba8;border-radius:9px;padding:7px 10px;font-size:14px;font-weight:600;margin:0;width:auto;text-decoration:underline}
+
+/* Keyboard focus remains visible on both light and dark backgrounds. */
+a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,summary:focus-visible{outline:3px solid #102b46;outline-offset:2px;box-shadow:0 0 0 2px #fff}
+input:not([type=checkbox]):not([type=radio]),select,textarea{border:1px solid #73879a}
+.skip-link{position:absolute;left:12px;top:-80px;background:white;color:#102b46;padding:12px;z-index:10000;border-radius:6px}.skip-link:focus{top:12px}
+@media(max-width:380px){.category-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.business{padding:16px}}
 </style>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
 </head>
 <body>
+<a class="skip-link" href="#main-content">Skip to search and directory</a>
 
 <header>
   <h2>find <span>uk</span> business</h2>
   Discover. Explore. Connect.
 </header>
 
+<main id="main-content" tabindex="-1">
 <section class="hero">
   <h1>Discover Businesses. Find Something New.</h1>
   <p>Discover local shops, services and businesses across the UK.</p>
@@ -149,6 +157,7 @@ footer {
 <a href="register.html" style="display:inline-block;background:#087c68;color:white;padding:15px 25px;border-radius:10px;text-decoration:none;font-weight:bold;">Register your business</a>
 </section>
 
+</main>
 <footer>
   Find UK Business &copy; 2026
   <p>Independent UK business discovery platform.</p>

@@ -70,12 +70,12 @@ jobs:
            if u.path.endswith('beta_feedback') and r.request.method=='POST':return r.fulfill(status=201,body='')
            if '/auth/v1/token' in u.path:return r.fulfill(json={'access_token':'dummy'})
            if u.path.endswith('trade_dashboard'):return r.fulfill(json={'applications':[dict(id='test',business_name='Example',guest_months=3,founding_requested=False,payment_status='unpaid',business_type='physical',category='Test',location='London')],'limits':[]})
-           if u.path.endswith('founding_reminders'):return r.fulfill(json=[dict(name='Demo',id='1',stage=7,remaining=6,contact='qa@example.org',expires='2026-12-24T12:00:00Z',stats=fixture['stats'])])
+           if u.path.endswith('founding_reminders'):return r.fulfill(json=[dict(name='Demo',id='1',stage=7,remaining=7,contact='qa@example.org',expires='2026-12-24T12:00:00Z',stats=fixture['stats'])])
            if u.hostname and u.hostname.endswith('supabase.co'):return r.fulfill(json=[])
            return r.abort()
           with sync_playwright() as pl:
            b=pl.chromium.launch(channel='chrome')
-           for w in [360,768,1366]:
+           for w in [320,360,768,1366]:
             p=b.new_page(viewport={'width':w,'height':830});p.set_default_timeout(5000)
             p.context.grant_permissions(['geolocation'])
             p.context.set_geolocation({'latitude':51.5,'longitude':0})
@@ -89,6 +89,10 @@ jobs:
              diff=p.evaluate('document.documentElement.scrollWidth-innerWidth')
              assert diff<=1,(w,page,'overflow',diff)
              if page=='index':
+              p.keyboard.press('Tab')
+              assert p.locator('.skip-link').evaluate('(e)=>document.activeElement===e')
+              p.keyboard.press('Enter')
+              assert p.locator('#main-content').evaluate('(e)=>document.activeElement===e')
               p.fill('#keyword','Baker');p.click('#search-directory')
               p.get_by_text('Demo Baker',exact=True).first.wait_for()
               p.click('#use-location')
@@ -114,6 +118,9 @@ jobs:
                p.set_input_files('#business-picture',dict(name='test.png',mimeType='image/png',buffer=photo.getvalue()))
                p.wait_for_selector('#photo-preview')
               upload();p.click('#remove-photo');assert p.is_hidden('#photo-preview');upload()
+              p.once('dialog',lambda d:d.dismiss())
+              p.click('button[type=submit]');p.get_by_text('Nothing has been sent',exact=False).wait_for()
+              p.once('dialog',lambda d:d.accept())
               p.click('button[type=submit]');p.get_by_text('You’re on the free waiting list',exact=False).wait_for()
               for term in ['3','6']:
                p.goto('http://localhost/register.html#guest='+term+'.'+invite)

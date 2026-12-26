@@ -38,7 +38,7 @@ input, textarea {
   width: 100%;
   padding: 12px;
   margin-top: 8px;
-  border: 1px solid #cbd5e1;
+  border: 1px solid #73879a;
   border-radius: 8px;
   font-size: 16px;
 }
@@ -62,6 +62,11 @@ button {
 #business-picture::file-selector-button { padding:12px; border:0; background:#102b46; color:white; border-radius:7px; margin-right:8px; }
 #photo-status { font-weight:bold; line-height:1.45; }
 a { color: #15803d; }
+
+/* Keyboard focus remains visible on both light and dark backgrounds. */
+a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,summary:focus-visible{outline:3px solid #102b46;outline-offset:2px;box-shadow:0 0 0 2px #fff}
+input:not([type=checkbox]):not([type=radio]),select,textarea{border:1px solid #73879a}
+@media(max-width:380px){main{padding:12px}form{padding:16px}}
 </style>
 </head>
 <body>
