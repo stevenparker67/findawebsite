@@ -33,7 +33,8 @@ Use this checklist to avoid repeating verified work. A checked item means the st
 ## Dashboard, email and public pages
 
 - [x] Admin dashboard and private listing activity reporting exist. Expiry reminders have a private delivery register and launch-gated queue.
-- [ ] Verify private report access and click/view/phone/direction counters end to end.
+- [x] Rolled-back database tests verified website clicks, views, phone taps and valid mapped directions, denied activity for pending listings or unmapped directions, and confirmed private report issuance, accurate statistics, invalid code denial and revoked code denial. No test activity, location or report codes were saved.
+- [ ] Verify the public click/view counters and private report page in the live browser UI.
 - [ ] Verify automatic registration alerts and reminder delivery without emailing real businesses during a simulated test.
 - [x] Terms and privacy draft updated to reflect free periods, no automatic free-to-paid conversion, paused paid registration, public contact fields and map services. Registration now has a notice linking to terms and privacy before submission.
 - [ ] Confirm final operator/contact details, lawful bases, actual retention schedule, international transfers, refund/cancellation terms and ICO requirements. Legal pages remain development drafts until reviewed.
