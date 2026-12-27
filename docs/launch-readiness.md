@@ -1,6 +1,6 @@
 # Find UK Business launch readiness
 
-Updated 26 December 2026. Target: complete the beta app for 27 December, with public launch planned for 2027. Paid registrations remain paused. No paid services or real payment tests were authorised.
+Updated 27 December 2026. Target: complete the beta app for 27 December, with public launch planned for 2027. Paid registrations remain paused. No paid services or real payment tests were authorised.
 
 Use this checklist to avoid repeating verified work. A checked item means the stated check passed, not that every related scenario is complete.
 
@@ -33,7 +33,7 @@ Use this checklist to avoid repeating verified work. A checked item means the st
 - [x] Checked essential and sports tiles in Bristol, Cardiff, Edinburgh, Belfast and Manchester; all ten tile counts matched their manifest and all coordinates were in the correct tile.
 - [x] GitHub Actions synthetic browser testing (commit 23278002, run 51932059672) passed favourites, half/one-mile filters, nearest physical premises, online/mobile results, town centring, exact map radius, nearest places, marker navigation, sports filtering, phone/desktop sizing and JavaScript error checks.
 - [x] Read-only browser smoke test against the live domain at 390×844 verified the Bristol directory, location permission, map town centre, pharmacy filter, 5-mile radius, nearest results and public postcode service. Base-map image downloads and all non-read requests were blocked. GitHub Actions run 51932809586 passed.
-- [ ] Optional final acceptance on Steven’s own phone/tablet; the automated viewport simulates phone dimensions.
+- [x] Real-phone map acceptance: Steven supplied a screenshot on 27 December showing the live custom-domain Bristol map with base-map tiles, OpenStreetMap attribution, blue result markers, 78 essential places within the selected 5-mile map radius, and the Nearest 10 mapped places control. Category selector and individual nearest-place entries were not visible in the screenshot; the separate automated pharmacy-filter and nearest-list checks remain the evidence for those functions. This does not complete screen-reader accessibility acceptance.
 
 ## Dashboard, email and public pages
 
