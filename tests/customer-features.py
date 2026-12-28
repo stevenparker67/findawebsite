@@ -90,12 +90,23 @@ with sync_playwright() as pl:
     # Search map shows every matching listing, without inventing online or missing location pins.
     expect(page.locator('#map-online-list')).to_contain_text('Online bakery')
     expect(page.locator('#map-online-list a')).to_have_attribute('href','https://example.org/')
+    expect(page.locator('#map-online-badge')).to_be_visible()
+    expect(page.locator('#map-online-badge-link')).to_have_text('Online bakery')
+    assert page.evaluate("""() => {
+        const map=document.querySelector('#business-map').getBoundingClientRect(), badge=document.querySelector('#map-online-badge').getBoundingClientRect();
+        return badge.width>0 && badge.left>=map.left && badge.right<=map.right && badge.top>=map.top && badge.bottom<=map.bottom && badge.left>=map.left+50;
+    }"""), 'Online badge must sit on the map and leave room for the zoom buttons'
     page.wait_for_function("window.qaBusinessMarkers.length===4")
     assert not any('Online bakery' in label for label in page.evaluate('window.qaBusinessMarkers'))
     page.fill('#keyword','Online bakery')
     page.click('#search-directory')
     expect(page.locator('#map-online-results')).to_be_visible()
     expect(page.locator('#map-online-list li')).to_have_count(1)
+    expect(page.locator('#map-online-badge-link')).to_have_text('Online bakery')
+    page.locator('#map-online-heading').click()
+    assert not page.locator('#map-online-results').evaluate('(el)=>el.open')
+    page.locator('#map-online-badge-link').click()
+    assert page.locator('#map-online-results').evaluate('(el)=>el.open')
     expect(page.locator('#map-status')).to_contain_text('1 UK-wide online business (no location pin)')
     assert page.evaluate('window.qaBusinessMarkers.length')==0
     page.fill('#location','Bristol')
@@ -107,6 +118,7 @@ with sync_playwright() as pl:
     expect(page.locator('#result-count')).to_have_text('0 matching businesses')
     expect(page.locator('#map-online-results')).to_be_hidden()
     expect(page.locator('#map-online-list li')).to_have_count(0)
+    expect(page.locator('#map-online-badge')).to_be_hidden()
     page.evaluate("window.qaRows.push({id:'70000000-0000-4000-8000-000000000099',business_name:'Unmapped bakery',category:'Bakery',business_type:'physical',location:'Testville',website:'https://example.org'})")
     page.fill('#keyword','Unmapped bakery')
     page.fill('#location','')
@@ -119,7 +131,16 @@ with sync_playwright() as pl:
     page.click('#reset-directory')
     expect(page.locator('#result-count')).to_have_text('5 matching businesses')
     expect(page.locator('#map-unlocated-results')).to_be_hidden()
-    print('PASS: online matches shown beside map without false pins, missing-location matches labelled, and map lists reset with searches')
+    page.evaluate("window.qaRows.push({id:'70000000-0000-4000-8000-000000000098',business_name:'Another Online bakery',category:'Bakery',business_type:'online',location:'UK Online',website:'https://example.org'})")
+    page.fill('#keyword','Online bakery')
+    page.click('#search-directory')
+    expect(page.locator('#map-online-badge-link')).to_have_text('2 online businesses')
+    expect(page.locator('#map-online-list li')).to_have_count(2)
+    assert page.evaluate('window.qaBusinessMarkers.length')==0
+    page.evaluate("window.qaRows=window.qaRows.filter(r=>r.business_name!=='Another Online bakery')")
+    page.click('#reset-directory')
+    expect(page.locator('#result-count')).to_have_text('5 matching businesses')
+    print('PASS: online result badge visible inside map, opens matching listings, handles multiple and stale matches, no false location pins')
     def names():
         return page.locator('#results .business h3').all_text_contents()
     def save(name): return page.get_by_role('button',name='Favourite: '+name,exact=True)
