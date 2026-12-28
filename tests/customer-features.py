@@ -24,6 +24,7 @@ window.qaHidden=[];
 window.qaQueries=[];
 window.qaMapCentre=null;
 window.qaBusinessMarkers=[];
+window.qaBusinessPopups=[];
 window.supabase={createClient:()=>({from:()=>({select:()=>{
  let chosen=null;
  const query={in:(col,values)=>{chosen=values;window.qaQueries.push(values);return query},
@@ -36,9 +37,9 @@ window.L={
  latLngBounds:bounds,
  map:()=>({setView(point,z){window.qaMapCentre=point;zoom=z;return this},fitBounds(b){if(b.getCenter){const c=b.getCenter();window.qaMapCentre=[c.lat,c.lng]}return this},getZoom(){return zoom},getBounds(){const [lat,lon]=window.qaMapCentre;return bounds([lat-.03,lon-.05],[lat+.03,lon+.05])}}),
  tileLayer:()=>({addTo(){return this}}),
- layerGroup:()=>({addTo(){return this},clearLayers(){window.qaBusinessMarkers=[]}}),
- divIcon:()=>({}),
- marker:(point,options)=>({bindPopup(){return this},addTo(){window.qaBusinessMarkers.push(options.title);return this}}),
+ layerGroup:()=>({addTo(){return this},clearLayers(){window.qaBusinessMarkers=[];window.qaBusinessPopups=[]}}),
+ divIcon:options=>options,
+ marker:(point,options)=>({bindPopup(popup){this.popup=popup;return this},addTo(){window.qaBusinessMarkers.push(options.title);window.qaBusinessPopups.push({point,title:options.title,icon:options.icon.className,text:this.popup?.textContent,links:this.popup?.querySelectorAll('a').length});return this}}),
  circleMarker:(point)=>({bindPopup(){return this},addTo(){return this},openPopup(){window.qaOpened=point;return this}})
 };
 """.replace('ROWS',json.dumps(rows))
@@ -119,7 +120,7 @@ with sync_playwright() as pl:
     expect(page.locator('#map-online-results')).to_be_hidden()
     expect(page.locator('#map-online-list li')).to_have_count(0)
     expect(page.locator('#map-online-badge')).to_be_hidden()
-    page.evaluate("window.qaRows.push({id:'70000000-0000-4000-8000-000000000099',business_name:'Unmapped bakery',category:'Bakery',business_type:'physical',location:'Testville',website:'https://example.org'})")
+    page.evaluate("window.qaRows.push({id:'70000000-0000-4000-8000-000000000099',business_name:'Unmapped bakery',category:'Bakery',business_type:'physical',location:'Unknown-place-qa',website:'https://example.org'})")
     page.fill('#keyword','Unmapped bakery')
     page.fill('#location','')
     page.click('#search-directory')
@@ -141,6 +142,24 @@ with sync_playwright() as pl:
     page.click('#reset-directory')
     expect(page.locator('#result-count')).to_have_text('5 matching businesses')
     print('PASS: online result badge visible inside map, opens matching listings, handles multiple and stale matches, no false location pins')
+
+    # Newly tested: physical listings with town but no verified visiting coordinates.
+    page.evaluate("window.qaRows.push({id:'70000000-0000-4000-8000-000000000097',business_name:'Area bakery',category:'Bakery',business_type:'physical',location:'Testville',website:'https://example.org'})")
+    page.fill('#keyword','Area bakery')
+    page.click('#search-directory')
+    expect(page.locator('#map-status')).to_contain_text('1 business shown by listed town (approximate only)')
+    expect(page.locator('#results .business')).to_contain_text('Exact public visiting address not verified')
+    assert page.evaluate("window.qaBusinessPopups.length===1 && window.qaBusinessPopups[0].icon==='business-town-area' && window.qaBusinessPopups[0].point[0]===51.5 && window.qaBusinessPopups[0].links===0")
+    assert 'Not a public visiting address' in page.evaluate('window.qaBusinessPopups[0].text')
+    expect(page.locator('#map-unlocated-results')).to_be_hidden()
+    page.click('#reset-directory')
+    expect(page.locator('#map-status')).to_contain_text('1 business shown by listed town (approximate only)')
+    assert page.evaluate("window.qaBusinessPopups.filter(x=>x.icon==='business-town-area').length===1 && window.qaBusinessPopups.find(x=>x.icon==='business-town-area').text.includes('Mobile bakery')")
+    page.evaluate("window.qaRows=window.qaRows.filter(r=>r.business_name!=='Area bakery')")
+    page.click('#reset-directory')
+    expect(page.locator('#result-count')).to_have_text('5 matching businesses')
+    print('PASS: approximate town marker without directions or false premises distance, grouped mobile and unverified premises, unknown towns stay unlocated')
+
     def names():
         return page.locator('#results .business h3').all_text_contents()
     def save(name): return page.get_by_role('button',name='Favourite: '+name,exact=True)

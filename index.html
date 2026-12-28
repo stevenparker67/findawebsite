@@ -123,7 +123,7 @@ input:not([type=checkbox]):not([type=radio]),select,textarea{border:1px solid #7
     <input id="location" aria-label="Town or location (optional)" placeholder="Location (optional)">
     <button type="button" id="use-location" style="background:white;color:#183047;border:1px solid #ccd5df;">Show distance from my location</button>
     <p id="distance-status" role="status"></p>
-<label for="nearby-radius" style="display:block;text-align:left;">Distance to public premises</label><select id="nearby-radius" disabled style="width:100%;padding:12px;"><option value="">Any distance</option><option value="0.5">Within half a mile</option><option value="1">Within 1 mile</option><option value="5">Within 5 miles</option><option value="10">Within 10 miles</option><option value="25">Within 25 miles</option><option value="50">Within 50 miles</option></select><p style="font-size:13px;">Distances are approximate straight-line distances, not journey lengths. With your location, public premises appear nearest first. Mobile services match listed towns and supported regions. Try a town and county for shared names, e.g. Ashford, Kent. Coverage is incomplete; online businesses remain nationwide.</p>
+<label for="nearby-radius" style="display:block;text-align:left;">Distance to public premises</label><select id="nearby-radius" disabled style="width:100%;padding:12px;"><option value="">Any distance</option><option value="0.5">Within half a mile</option><option value="1">Within 1 mile</option><option value="5">Within 5 miles</option><option value="10">Within 10 miles</option><option value="25">Within 25 miles</option><option value="50">Within 50 miles</option></select><p style="font-size:13px;">Distances are approximate straight-line distances, not journey lengths. With your location, public premises appear nearest first. Listings without verified public coordinates do not match a premises distance filter. Mobile services match listed towns and supported regions. Try a town and county for shared names, e.g. Ashford, Kent. Coverage is incomplete; online businesses remain nationwide.</p>
     <label style="display:block;text-align:left;"><input id="only-24" type="checkbox" style="width:auto;"> 24-hour services only</label>
     <button id="search-directory">Search businesses</button>
     <button type="button" style="background:white;color:#183047;border:1px solid #ccd5df;" id="reset-directory">Clear search</button>
@@ -159,7 +159,7 @@ input:not([type=checkbox]):not([type=radio]),select,textarea{border:1px solid #7
 <details><summary style="cursor:pointer;padding:10px 0;">Map data and downloads</summary><p>Geofabrik UK / BBBike London / &copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a>, <a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener noreferrer">ODbL</a>. <a href="data/london-amenities.json">Download London source dataset</a>. <a href="data/uk-amenities/manifest.json">UK essential places index</a> · <a hidden href="data/uk-sports/manifest.json">UK sports dataset index</a>.</p><p>Great Britain postcode centres from <a href="https://postcodes.io/docs/licences/" target="_blank" rel="noopener noreferrer">Postcodes.io — data licences</a>. Contains Ordnance Survey data © Crown copyright and database right 2025. Contains Royal Mail data © Royal Mail copyright and database right 2025. Contains National Statistics data © Crown copyright and database right 2025. Contains NRS data © Crown copyright and database right 2025.</p></details>
 <label for="amenity-type"><strong>Choose a place or sport</strong></label><select id="amenity-type" style="width:100%;padding:12px;"><option value="">Select a type or hide places</option><optgroup label="Essential places"><option value="police">Police stations</option><option value="hospital">Hospitals</option><option value="doctors">GP surgeries</option><option value="pharmacy">Pharmacies</option><option value="station">Railway stations</option><option value="toilets">Mapped toilets</option><option value="parking">Mapped car parks</option><option value="library">Libraries</option><option value="atm">Cash machines</option></optgroup><optgroup label="Gyms &amp; Sports" hidden disabled><option value="sport-all">All sports</option><option value="sport-gym">Gyms &amp; fitness</option><option value="sport-swim">Swimming</option><option value="sport-football">Football</option><option value="sport-golf">Golf</option><option value="sport-bowls">Bowls</option><option value="sport-tennis">Tennis</option><option value="sport-cricket">Cricket</option><option value="sport-rugby">Rugby</option><option value="sport-combat">Boxing &amp; martial arts</option><option value="sport-yoga">Yoga &amp; Pilates</option><option value="sport-other">Other sports</option></optgroup></select><button type="button" id="amenity-near-me">Centre map on my location</button><label for="map-town"><strong>Or centre on a town or postcode</strong></label><input id="map-town" maxlength="100" placeholder="e.g. Dartford or SW1A 1AA" autocomplete="off"><button type="button" id="centre-map-town">Centre map on this place</button><p style="font-size:13px;">Enter a full Great Britain postcode or a UK town. Postcodes are looked up using <a href="https://postcodes.io/" target="_blank" rel="noopener noreferrer">Postcodes.io</a> only when you press the button. For Northern Ireland, use a town.</p><label for="amenity-radius"><strong>Distance from map centre</strong></label><select id="amenity-radius" style="width:100%;padding:12px;margin-top:6px;"><option value="">Visible map area</option><option value="0.5">Within half a mile</option><option value="1">Within 1 mile</option><option value="5">Within 5 miles</option><option value="10">Within 10 miles</option></select><p style="font-size:13px;">Straight-line distance from map centre. To search near you, centre the map on your location first.</p><button type="button" id="load-amenities">Search this map area</button><p id="amenity-status" role="status">Zoom into a town to search.</p></details>
 <div class="map-frame">
-  <div id="business-map" style="height:360px;border-radius:12px;background:#e2e8f0;" aria-label="Business map showing public premises and approximate mobile service towns"></div>
+  <div id="business-map" style="height:360px;border-radius:12px;background:#e2e8f0;" aria-label="Business map showing public premises, approximate business towns and mobile services"></div>
   <aside id="map-online-badge" class="map-online-badge" aria-label="UK-wide online business results" hidden>
     <strong><span aria-hidden="true">🌐</span> UK-wide online</strong>
     <a id="map-online-badge-link" href="#map-online-heading"></a>
@@ -168,7 +168,7 @@ input:not([type=checkbox]):not([type=radio]),select,textarea{border:1px solid #7
 </div>
 <details id="nearest-places" hidden style="margin-top:12px;background:white;padding:14px;border-radius:12px;"><summary id="nearest-heading" style="cursor:pointer;font-weight:bold;">Nearest mapped places</summary><ol id="nearest-list" style="padding-left:22px;"></ol><small>Distances are straight-line estimates from the map centre at the time of search. Check route and opening times before travelling.</small></details>
 <p id="map-status" role="status">Our map is growing! New businesses are added as our network grows across the UK. Check back regularly to discover more shops and services in your area.</p>
-<p><strong style="color:#185ac6">Blue shop</strong> · Public premises<br><strong style="color:#06764e">Green van</strong> · Approximate main town for mobile services<br><strong style="color:#523096">Purple online badge</strong> · UK-wide online businesses (no location pin)<br>Other matches without a location pin are listed above the map. Tap a marker or the online badge for details.</p>
+<p><strong style="color:#185ac6">Blue shop</strong> · Public premises<br><strong style="color:#06764e">Green van</strong> · Approximate main town for mobile services<br><strong style="color:#995200">Amber circle</strong> · Listed business town only; not a visiting address<br><strong style="color:#523096">Purple online badge</strong> · UK-wide online businesses (no location pin)<br>Other matches without a location pin are listed above the map. Tap a marker or the online badge for details.</p>
 <a href="register.html">Register your business</a>
 </section>
 
@@ -234,6 +234,12 @@ function businessIcon(mobile) {
       (mobile?'#06764e':'#185ac6')+'" d="M18 42C14 37 1 26 1 18a17 17 0 0 1 34 0c0 8-13 19-17 24Z"/><g fill="white">'+symbol+'</g></svg>'
   });
 }
+function townAreaIcon() {
+  return L.divIcon({
+    className:'business-town-area',iconSize:[36,36],iconAnchor:[18,18],popupAnchor:[0,-17],
+    html:'<svg aria-hidden="true" viewBox="0 0 36 36" width="36" height="36"><circle cx="18" cy="18" r="16" fill="#995200" stroke="white" stroke-width="2"/><circle cx="18" cy="18" r="8" fill="none" stroke="white" stroke-width="2"/><circle cx="18" cy="18" r="3" fill="white"/></svg>'
+  });
+}
 const onlineBadge=document.getElementById('map-online-badge');
 const onlineBadgeLink=document.getElementById('map-online-badge-link');
 onlineBadgeLink.addEventListener('click',()=>{
@@ -291,25 +297,30 @@ async function updateMap(matches) {
   }
   pins.clearLayers();
   const mobileCount = local.filter(b => b.business_type==='mobile').length;
+  const hasPremisesCoordinates=b=>Number.isFinite(b.map_latitude)&&Number.isFinite(b.map_longitude);
+  const missingPremisesCount=local.filter(b=>b.business_type==='physical'&&!hasPremisesCoordinates(b)).length;
   let towns;
-  if (mobileCount) {
-    status.textContent='Finding mobile service towns…';
+  if (mobileCount||missingPremisesCount) {
+    status.textContent='Finding approximate business towns…';
     towns = await loadTownIndex();
     if (version !== searchVersion) return;
   }
   const points=[],groups=new Map(),unlocated=[];
-  let premises=0, mobile=0;
+  let premises=0, mobile=0, area=0;
   for (const b of local) {
-    if (b.business_type==='mobile') {
-      // Never use an applicant's coordinates or infer a base from other service areas.
-      const town=b.location.split(/[,;\n]/)[0].trim();
+    const isMobile=b.business_type==='mobile';
+    const isUnverifiedPremises=b.business_type==='physical'&&!hasPremisesCoordinates(b);
+    if (isMobile||isUnverifiedPremises) {
+      // Only the public listing's declared town. Never infer an exact address,
+      // and do not turn multiple/qualified unverified premises areas into a town.
+      const town=(isMobile?b.location.split(/[,;\n]/)[0]:b.location).trim();
       const key=window.serviceAreas?.clean(town);
       const point=key && towns && Object.hasOwn(towns,key) && towns[key];
       if (!Array.isArray(point) || point.length!==2 || !point.every(Number.isFinite)) {unlocated.push(b);continue;}
       if (!groups.has(key)) groups.set(key,{town,point,list:[]});
       groups.get(key).list.push(b);
-      mobile++;
-    } else if (b.business_type==='physical' && Number.isFinite(b.map_latitude) && Number.isFinite(b.map_longitude)) {
+      if(isMobile)mobile++;else area++;
+    } else if (b.business_type==='physical' && hasPremisesCoordinates(b)) {
       const point=[b.map_latitude,b.map_longitude];
       const popup=document.createElement('div');
       const heading=document.createElement('strong');
@@ -325,27 +336,30 @@ async function updateMap(matches) {
   for (const {town,point,list} of groups.values()) {
     const popup=document.createElement('div');
     const heading=document.createElement('strong');
-    heading.textContent=town+' · Mobile service'+(list.length===1?'':'s');
+    const includesUnverifiedPremises=list.some(b=>b.business_type==='physical');
+    heading.textContent=town+' · '+(includesUnverifiedPremises?'Listed business area':'Mobile service'+(list.length===1?'':'s'));
     const notice=document.createElement('p');
-    notice.textContent='Approximate town centre only. No customer visiting address.';
+    notice.textContent='Approximate town centre only. Not a public visiting address. Contact the business before travelling.';
     popup.append(heading,notice);
     for (const b of list) {
       const name=document.createElement('strong'),coverage=document.createElement('p');
       name.textContent=b.name;
-      coverage.textContent='Covers '+b.location;
+      coverage.textContent=b.business_type==='mobile'?'Covers '+b.location:'Listed area: '+b.location+' · Exact visiting location not verified.';
       popup.append(name,coverage);
     }
-    const title=(list.length===1?list[0].name:list.length+' mobile services')+' · '+town+' (approximate)';
-    L.marker(point,{icon:businessIcon(true),title}).bindPopup(popup,{maxHeight:210,maxWidth:230}).addTo(pins);
+    const title=(list.length===1?list[0].name:list.length+' businesses')+' · '+town+' (approximate town, not a visiting address)';
+    L.marker(point,{icon:includesUnverifiedPremises?townAreaIcon():businessIcon(true),title}).bindPopup(popup,{maxHeight:210,maxWidth:230}).addTo(pins);
     points.push(point);
   }
   if (selectedCategory!=='sports') {
-    if (points.length) map.fitBounds(points,{padding:[30,30],maxZoom:mobile?12:13});
+    if (points.length) map.fitBounds(points,{padding:[30,30],maxZoom:area?10:mobile?12:13});
     else map.setView([54.5,-3],5);
   }
   const counts=[];
   if (premises) counts.push(premises+' public premises');
-  if (mobile) counts.push(mobile+' mobile service'+(mobile===1?'':'s')+' in '+groups.size+' town'+(groups.size===1?'':'s'));
+  const mobileTowns=[...groups.values()].filter(group=>group.list.some(b=>b.business_type==='mobile')).length;
+  if (mobile) counts.push(mobile+' mobile service'+(mobile===1?'':'s')+' in '+mobileTowns+' town'+(mobileTowns===1?'':'s'));
+  if (area) counts.push(area+' '+(area===1?'business':'businesses')+' shown by listed town (approximate only)');
   if (online.length) counts.push(online.length+' UK-wide online '+(online.length===1?'business':'businesses')+' (no location pin)');
   if (unlocated.length) counts.push(unlocated.length+' other '+(unlocated.length===1?'match':'matches')+' without map pins');
   if (mobileCount>mobile) counts.push(towns?'Some mobile towns could not be located uniquely.':'Mobile town markers unavailable. Please try again.');
@@ -1014,6 +1028,11 @@ if (b.founding_business === true) {
     const routeNote = document.createElement("small");
     routeNote.textContent = "Google Maps may label a nearby business. Confirm the destination before travelling.";
     card.appendChild(routeNote);
+  } else if (b.business_type === "physical") {
+    const note=document.createElement("p");
+    note.className="small";
+    note.textContent="Exact public visiting address not verified. Contact the business before travelling.";
+    card.appendChild(note);
   }
   if (b.business_type === "mobile") {
     const area = document.createElement("p");
