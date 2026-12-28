@@ -23,6 +23,7 @@ window.qaRows=ROWS;
 window.qaHidden=[];
 window.qaQueries=[];
 window.qaMapCentre=null;
+window.qaBusinessMarkers=[];
 window.supabase={createClient:()=>({from:()=>({select:()=>{
  let chosen=null;
  const query={in:(col,values)=>{chosen=values;window.qaQueries.push(values);return query},
@@ -35,9 +36,9 @@ window.L={
  latLngBounds:bounds,
  map:()=>({setView(point,z){window.qaMapCentre=point;zoom=z;return this},fitBounds(b){if(b.getCenter){const c=b.getCenter();window.qaMapCentre=[c.lat,c.lng]}return this},getZoom(){return zoom},getBounds(){const [lat,lon]=window.qaMapCentre;return bounds([lat-.03,lon-.05],[lat+.03,lon+.05])}}),
  tileLayer:()=>({addTo(){return this}}),
- layerGroup:()=>({addTo(){return this},clearLayers(){}}),
+ layerGroup:()=>({addTo(){return this},clearLayers(){window.qaBusinessMarkers=[]}}),
  divIcon:()=>({}),
- marker:()=>({bindPopup(){return this},addTo(){return this}}),
+ marker:(point,options)=>({bindPopup(){return this},addTo(){window.qaBusinessMarkers.push(options.title);return this}}),
  circleMarker:(point)=>({bindPopup(){return this},addTo(){return this},openPopup(){window.qaOpened=point;return this}})
 };
 """.replace('ROWS',json.dumps(rows))
@@ -86,6 +87,39 @@ with sync_playwright() as pl:
     page.goto('http://localhost/index.html')
     page.click('#search-directory')
     page.get_by_role('heading',name='Near bakery').wait_for()
+    # Search map shows every matching listing, without inventing online or missing location pins.
+    expect(page.locator('#map-online-list')).to_contain_text('Online bakery')
+    expect(page.locator('#map-online-list a')).to_have_attribute('href','https://example.org/')
+    page.wait_for_function("window.qaBusinessMarkers.length===4")
+    assert not any('Online bakery' in label for label in page.evaluate('window.qaBusinessMarkers'))
+    page.fill('#keyword','Online bakery')
+    page.click('#search-directory')
+    expect(page.locator('#map-online-results')).to_be_visible()
+    expect(page.locator('#map-online-list li')).to_have_count(1)
+    expect(page.locator('#map-status')).to_contain_text('1 UK-wide online business (no location pin)')
+    assert page.evaluate('window.qaBusinessMarkers.length')==0
+    page.fill('#location','Bristol')
+    page.click('#search-directory')
+    expect(page.locator('#results .business h3')).to_have_text('Online bakery')
+    expect(page.locator('#map-online-results')).to_be_visible()
+    page.fill('#keyword','no match for this search')
+    page.click('#search-directory')
+    expect(page.locator('#result-count')).to_have_text('0 matching businesses')
+    expect(page.locator('#map-online-results')).to_be_hidden()
+    expect(page.locator('#map-online-list li')).to_have_count(0)
+    page.evaluate("window.qaRows.push({id:'70000000-0000-4000-8000-000000000099',business_name:'Unmapped bakery',category:'Bakery',business_type:'physical',location:'Testville',website:'https://example.org'})")
+    page.fill('#keyword','Unmapped bakery')
+    page.fill('#location','')
+    page.click('#search-directory')
+    expect(page.locator('#map-unlocated-results')).to_be_visible()
+    expect(page.locator('#map-unlocated-list')).to_contain_text('Unmapped bakery')
+    assert page.evaluate('window.qaBusinessMarkers.length')==0
+    expect(page.locator('#map-online-results')).to_be_hidden()
+    page.evaluate("window.qaRows=window.qaRows.filter(r=>r.business_name!=='Unmapped bakery')")
+    page.click('#reset-directory')
+    expect(page.locator('#result-count')).to_have_text('5 matching businesses')
+    expect(page.locator('#map-unlocated-results')).to_be_hidden()
+    print('PASS: online matches shown beside map without false pins, missing-location matches labelled, and map lists reset with searches')
     def names():
         return page.locator('#results .business h3').all_text_contents()
     def save(name): return page.get_by_role('button',name='Favourite: '+name,exact=True)
