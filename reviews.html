@@ -551,6 +551,7 @@ async function loadReviews(){
   const pending=pendingNewestFirst(rows);
   renderReviewGroups(pending);
   rows.filter(row=>row.blocked).forEach(application);
+  byId('reports').replaceChildren();
   reports.forEach(row=>card('reports',row.town+' · '+row.topic+' · '+row.outcome,new Date(row.created_at).toLocaleString('en-GB')+'\n'+row.comments));
   main.hidden=false;login.hidden=true;notice.textContent='';loadSources();
   clearReminders();loadReminders();resetManagement();if(management.open)loadListings();
