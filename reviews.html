@@ -12,12 +12,17 @@ label{display:block;font-weight:650;margin:1rem 0 .3rem}
 input:not([type=checkbox]),select,textarea,button{box-sizing:border-box;font:inherit;width:100%;padding:.7rem;border:1px solid #7990a3;border-radius:.5rem;background:white;color:#102b46}
 button{margin-top:1rem;background:#102b46;color:white;cursor:pointer;font-weight:700}
 button:disabled{opacity:.6}
+#applications details{margin:.8rem 0;background:white;border:1px solid #b3c6d3;border-radius:.8rem;padding:.75rem;overflow-wrap:anywhere}
+#applications summary{font-weight:700;cursor:pointer;min-height:44px;line-height:1.5}
+#applications details article{margin:0;padding:.25rem}
+:focus-visible{outline:3px solid #007a79;outline-offset:3px}
 [role=status]{font-weight:650;overflow-wrap:anywhere}
 [hidden]{display:none!important}
 </style></head>
 <body>
 <h1>Find UK Business</h1>
 <form id="login"><h2>Administrator sign-in</h2>
+<p>Use your Find UK Business administrator account. Closing or reloading this page signs you out. Use Refresh reviews to update the list while signed in.</p>
 <label for="email">Email</label><input type="email" id="email" required autocomplete="username">
 <label for="password">Password</label><input type="password" id="password" required autocomplete="current-password">
 <button>Sign in</button></form>
@@ -143,6 +148,10 @@ async function api(path,data){
  const response=await fetch(databaseUrl+path,{headers,method:data?'POST':'GET',body:JSON.stringify(data),cache:'no-store',signal:AbortSignal.timeout(15000)});
  if(!response.ok){
   const issue=await response.json().catch(()=>({}));
+  if(path.startsWith('/auth/v1/token?')){
+   if(response.status===429)throw Error('limited');
+   if(issue?.code==='invalid_credentials'||issue?.error_code==='invalid_credentials')throw Error('credentials');
+  }
   throw Error(issue.message?.startsWith('All 50 founding')?'full':'failed');
  }
  return response.status===204?null:response.json();
@@ -258,8 +267,11 @@ function application(row,destination){
   button.disabled=true;
   try{
    await api('/rest/v1/rpc/review_business',{p_id:row.id,p_decision:decision,p_reason:record,p_identity:checks[0],p_contact:checks[1],p_listing:checks[2]});
+   if(!el.isConnected)return;
+   if(destination?.tagName==='DETAILS')destination.querySelector('summary').textContent=row.business_name+' · '+decision;
+   el.setAttribute('role','status');
    el.textContent=row.business_name+' — '+decision+'. Refresh reviews for available places.';
-  }catch(error){msg.textContent=error.message==='full'?'All 50 places have been allocated. The application is still pending.':'Decision unconfirmed. Refresh before trying again.';button.disabled=false;}
+  }catch(error){msg.textContent=error.message==='full'?'All 50 places have been allocated. The application is still pending.':'Decision unconfirmed. Use Refresh reviews to check before trying again.';button.disabled=error.message!=='full';}
  };
 }
 const cap=byId('capacity'),panel=byId('raise-panel'),capInfo=byId('cap-info'),total=byId('cap-total');
@@ -508,7 +520,20 @@ function renderReviewGroups(pending){
   summary.textContent=label+' · '+items.length;
   help.textContent=note;
   box.append(summary,help);root.append(box);
-  for(const item of items)application(item,box);
+  box.addEventListener('toggle',function openGroup(){
+   if(!box.open||!box.isConnected||!token)return;
+   box.removeEventListener('toggle',openGroup);
+   for(const item of items){
+    const entry=document.createElement('details'),name=document.createElement('summary');
+    name.textContent=[item.business_name,item.location].filter(Boolean).join(' · ');
+    entry.append(name);box.append(entry);
+    entry.addEventListener('toggle',function openEntry(){
+     if(!entry.open||!entry.isConnected||!token)return;
+     entry.removeEventListener('toggle',openEntry);
+     application(item,entry);
+    });
+   }
+  });
  }
  batches.forEach(items=>section('Possible bulk applications · '+items[0].category,items,'Similar names in the same category arrived within two minutes. Check each business separately. Ownership is unconfirmed.'));
  section('Awaiting payment',reserved,'Payment and approval are both required.');
@@ -543,7 +568,14 @@ login.onsubmit=async event=>{
   const session=await api('/auth/v1/token?grant_type=password',{email:byId('email').value.trim(),password:byId('password').value});
   if(current!==version)return;
   token=session.access_token;login.reset();await loadReviews();
- }catch{clearSession();notice.textContent='Sign-in failed. Check your details and try again.';}
+ }catch(error){
+  if(current!==version)return;
+  clearSession();
+  notice.textContent=error.message==='credentials'?'Email or password not recognised. Check your administrator email and password.':
+   error.message==='limited'?'Too many sign-in attempts. Wait before trying again.':
+   error.name==='TimeoutError'||error.name==='TypeError'?'Could not reach the sign-in service. Check your connection and try again.':
+   'Sign-in could not be completed. Try again later.';
+ }
  finally{button.disabled=false;}
 };
 byId('refresh').onclick=loadReviews;
