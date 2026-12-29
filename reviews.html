@@ -181,8 +181,9 @@ function card(parent,title,details){
  const el=document.createElement('article'),heading=document.createElement('h3'),text=document.createElement('p');
  heading.textContent=title;text.textContent=details;el.append(heading,text);byId(parent).append(el);return el;
 }
-function application(row){
+function application(row,destination){
  const el=card(row.blocked?'waiting':'applications',row.business_name,[row.business_type,row.location,row.category,row.website,row.email,row.public_phone,row.service_24_hours?'24-hour service':'',row.description].filter(Boolean).join('\n'));
+ if(destination && destination.nodeType===1)destination.append(el);
  const form=byId('review').content.firstElementChild.cloneNode(true);
  const months=[3,6].includes(row.guest_months)?row.guest_months:0;
  const founding=!months && row.founding_requested!==false;
@@ -473,6 +474,46 @@ function clearSession(){
 function pendingNewestFirst(rows){
  return rows.filter(row=>!row.blocked).sort((a,b)=>(Date.parse(b.created_at)||0)-(Date.parse(a.created_at)||0));
 }
+function reviewGroups(rows){
+ const groups=new Map(),batches=[],clusters=[],reserved=[],tests=[];
+ for(const row of rows){
+  if(/^https?:\/\/(?:www\.)?example\.(?:com|net|org)(?:[/?#]|$)/i.test(row.website)){
+   tests.push(row);continue;
+  }
+  if(!row.guest_months && row.founding_requested===false && row.payment_status!=='paid'){
+   reserved.push(row);continue;
+  }
+  const time=Date.parse(row.created_at);
+  const prefix=String(row.business_name||'').toLowerCase().trim().replace(/^man with a van\b/,'man and van').split(/\s+/).slice(0,3).join(' ');
+  if(!Number.isFinite(time)||!row.category||prefix.split(' ').length<3){continue}
+  const key=JSON.stringify([row.category,prefix]);
+  let g=groups.get(key);
+  if(!g||g.start-time>120000){g={start:time,rows:[]};groups.set(key,g);clusters.push(g.rows)}
+  g.rows.push(row);
+ }
+ for(const group of clusters)if(group.length>=5)batches.push(group);
+ const separated=new Set([...reserved,...tests,...batches.flat()]);
+ return {individual:rows.filter(r=>!separated.has(r)),batches,reserved,tests};
+}
+function renderReviewGroups(pending){
+ const {individual,batches,reserved,tests}=reviewGroups(pending);
+ const root=byId('applications');
+ root.replaceChildren();
+ byId('applications-heading').textContent='Business applications · '+individual.length+' individual · '+batches.length+' possible bulk '+(batches.length===1?'group':'groups')+' · '+pending.length+' total';
+ if(!pending.length)root.textContent='No applications awaiting review here.';
+ individual.forEach(row=>application(row));
+ function section(label,items,note){
+  if(!items.length)return;
+  const box=document.createElement('details'),summary=document.createElement('summary'),help=document.createElement('p');
+  summary.textContent=label+' · '+items.length;
+  help.textContent=note;
+  box.append(summary,help);root.append(box);
+  for(const item of items)application(item,box);
+ }
+ batches.forEach(items=>section('Possible bulk applications · '+items[0].category,items,'Similar names in the same category arrived within two minutes. Check each business separately. Ownership is unconfirmed.'));
+ section('Awaiting payment',reserved,'Payment and approval are both required.');
+ section('Example domains',tests,'Check for test entries before making a decision.');
+}
 async function loadReviews(){
  const current=++version;
  notice.textContent='Loading reviews…';
@@ -483,10 +524,7 @@ async function loadReviews(){
   byId('waiting').textContent=rows.some(r=>r.blocked)?'':'Nobody waiting.';
   byId('raised').textContent=queue.limits.map(r=>r.town+' · '+r.trade+' — '+r.places).join('\n')||'No increases yet.';
   const pending=pendingNewestFirst(rows);
-  byId('applications-heading').textContent='Business applications · '+pending.length+' awaiting review';
-  byId('applications').textContent=pending.length?'':'No applications awaiting review here.';
-  byId('reports').textContent=reports.length?'':'No feedback yet.';
-  pending.forEach(application);
+  renderReviewGroups(pending);
   rows.filter(row=>row.blocked).forEach(application);
   reports.forEach(row=>card('reports',row.town+' · '+row.topic+' · '+row.outcome,new Date(row.created_at).toLocaleString('en-GB')+'\n'+row.comments));
   main.hidden=false;login.hidden=true;notice.textContent='';loadSources();
