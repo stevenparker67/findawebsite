@@ -1,6 +1,6 @@
 # Find UK Business launch readiness
 
-Updated 29 December 2026. Steven has fixed the public launch for Monday 4 January 2027. Keep the preview available through Sunday 3 January. The launch scope is the free business directory, free eligible registrations, maps and existing reporting. Paid enrolment remains paused until its separate release checks pass. No spending or live payment tests are authorised.
+Updated 29 December 2026. Steven has fixed the public launch for Monday evening, 4 January 2027 (UK time). Keep the preview in place until the evening release. Steven will launch even if checklist items remain open. No exact hour has been agreed. The launch scope is the free business directory, free eligible registrations, maps and existing reporting. Paid enrolment remains paused until its separate release checks pass. No spending or live payment tests are authorised.
 
 Use this checklist to avoid repeating verified work. A checked item means the stated check passed, not that every related scenario is complete.
 
@@ -15,7 +15,7 @@ Focus the remaining days on the previously agreed customer journeys and any conc
 | Confirm that the release-day wording and free registration path work, keep the existing security and listing-publication safeguards. | Exact visiting-address pins where evidence becomes available; labelled approximate-town markers remain in use. |
 | Fix any newly verified critical failure in search, maps, registration or privacy/security. | Resolve the grouped applications independently of the release; verify real expiry reminders when due. |
 
-Keep the nine existing unchecked entries visible below; none has been marked complete just because it belongs to a subsequent release or operational task. The fixed date does not authorise unsafe changes, weaken protections or enable real payments. Report only concrete remaining launch actions and new verified issues. The owner has confirmed the public launch date; do not repeatedly seek a decision about the date.
+Keep this 49-item baseline fixed. Track new evidence within the existing entries. Open follow-ups do not automatically postpone the free launch. Apply the staged wording selectively to the latest main branch so subsequent fixes are retained. The fixed date does not authorise unsafe changes, weaken protections or enable real payments. Report only concrete remaining launch actions and new verified issues. The owner has confirmed the public launch date; do not repeatedly seek a decision about the date.
 
 ## Founding listings and access
 
@@ -74,7 +74,7 @@ Keep the nine existing unchecked entries visible below; none has been marked com
 
 ## Launch promotion
 
-- [ ] Publish the free directory on Monday 4 January 2027. Steven confirmed this date as the launch, not an earliest possible date. Remove preview wording only on the actual release and verify the deployed change. Keep paid enrolment paused.
+- [ ] Publish the free directory on Monday evening, 4 January 2027 (UK time). Steven confirmed this date as the launch, not an earliest possible date. Remove preview wording only on the actual release and verify the deployed change. Keep paid enrolment paused.
 - [x] Prepared £0 launch promotion plan (below), including a referral measurement plan. No submissions or spending. Actual results can only be measured once promotion starts.
 
 ### No-cost launch promotion plan
@@ -140,6 +140,7 @@ Steven requested development completion ahead of a week of acceptance checks (28
 - [x] The owner’s phone screenshot showed the earlier grouping release working after a confirmed decision. The group remained accessible and the individual count fell to zero.
 - [x] Tested the follow-up admin changes in commit d25a2b4 with a local Node harness and synthetic data. The harness distinguished credential rejection, rate limiting, network failure, a generic service error and success. With one individual and 42 similar entries, opening a group deferred individual review forms until selection. Reopening did not duplicate forms. A detached session could not expand a new group. No provider requests or real decisions were made in these tests.
 - [ ] Confirm the follow-up behaviour on a signed-in phone, including opening a grouped entry, checking the photo when present, closing and reopening the entry and using Refresh reviews. Do not submit a decision just to test. The simulated checks do not establish mobile layout or screen-reader acceptance.
+  - 29 December — Refresh reviews previously appended duplicate feedback cards and retained obsolete reports. Reproduced with one synthetic report displayed twice after two loads. Fixed in 6b42fb438b2bc3b5d1cea4fc69b45b83ef86c51e. A local test of the actual loadReviews function with simulated API and rendering confirmed one card after repeated refresh, replacement by changed data, clearing on empty results and correct handling of out-of-order replies. Source read-back matched. Signed-in phone verification remains open.
 
 ### 29 December release preparation
 
