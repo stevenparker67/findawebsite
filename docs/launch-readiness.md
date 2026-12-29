@@ -1,8 +1,21 @@
 # Find UK Business launch readiness
 
-Updated 27 December 2026. Beta development target: 27 December. Steven confirmed 4 January 2027 as the earliest intended public launch date (not before, and only when the applicable launch gates pass). Paid registrations remain paused. No paid services or real payment tests were authorised.
+Updated 29 December 2026. Steven has fixed the public launch for Monday 4 January 2027. Keep the preview available through Sunday 3 January. The launch scope is the free business directory, free eligible registrations, maps and existing reporting. Paid enrolment remains paused until its separate release checks pass. No spending or live payment tests are authorised.
 
 Use this checklist to avoid repeating verified work. A checked item means the stated check passed, not that every related scenario is complete.
+
+## Fixed 4 January release scope
+
+Focus the remaining days on the previously agreed customer journeys and any concrete defect or material legal/privacy/security issue affecting the free service. Use existing test evidence. Do not repeat passing regression suites without a new change or failure. Do not add features in the acceptance week. A genuine new release-critical problem should be addressed promptly with specific evidence and a fix.
+
+| Before launch | Separate follow-up |
+| --- | --- |
+| Complete the remaining applicable free-service privacy/retention and transfer review. | Sandbox-to-live billing, paid terms and payment release. Keep purchases disabled. |
+| Review the remaining phone and accessibility evidence, fix verified barriers affecting core functionality. | Continued accessibility improvements and noncritical admin refinements. |
+| Confirm that the release-day wording and free registration path work, keep the existing security and listing-publication safeguards. | Exact visiting-address pins where evidence becomes available; labelled approximate-town markers remain in use. |
+| Fix any newly verified critical failure in search, maps, registration or privacy/security. | Resolve the grouped applications independently of the release; verify real expiry reminders when due. |
+
+Keep the nine existing unchecked entries visible below; none has been marked complete just because it belongs to a subsequent release or operational task. The fixed date does not authorise unsafe changes, weaken protections or enable real payments. Report only concrete remaining launch actions and new verified issues. The owner has confirmed the public launch date; do not repeatedly seek a decision about the date.
 
 ## Founding listings and access
 
@@ -61,7 +74,7 @@ Use this checklist to avoid repeating verified work. A checked item means the st
 
 ## Launch promotion
 
-- [ ] Public launch gate: owner confirmed Monday 4 January 2027 as the earliest launch date, never before. Keep preview wording until actual readiness and final approval; the date alone does not authorise release or live payments.
+- [ ] Publish the free directory on Monday 4 January 2027. Steven confirmed this date as the launch, not an earliest possible date. Remove preview wording only on the actual release and verify the deployed change. Keep paid enrolment paused.
 - [x] Prepared £0 launch promotion plan (below), including a referral measurement plan. No submissions or spending. Actual results can only be measured once promotion starts.
 
 ### No-cost launch promotion plan
@@ -96,7 +109,7 @@ Publish only after public-launch gates are met. Keep paid advertising paused if 
 
 ## Beta handover — 27 December target
 
-Steven requested development completion ahead of a week of acceptance checks (28 December–3 January). Keep free registration, approved directory, maps and reports available as they are. Do not remove preview wording or enable paid registration merely because the development target has arrived. The free beta's working features and isolated payment runtime are delivered; payment acceptance and live activation are separate gates. The original 40-item launch checklist remains unchanged in count; several open items are future dates or external/manual decisions, not unfinished beta code. Deferred checks are not completed checks: owner device/assistive-technology acceptance, external applicant replies, final compliance decisions, actual reminder delivery and public launch approval remain open. The first real expiry reminder is not due during this beta week.
+Steven requested development completion ahead of a week of acceptance checks (28 December–3 January). Keep free registration, approved directory, maps and reports available as they are. Do not remove preview wording or enable paid registration merely because the development target has arrived. The free beta's working features and isolated payment runtime are delivered; payment acceptance and live activation are separate gates. Keep all recorded evidence and outstanding checks. The original 40-item checklist has expanded as additional verification was recorded; use the fixed scope below to prevent optional work enlarging the launch-critical queue. Deferred checks remain open. The first real expiry reminder is not due during this beta week.
 
 
 ### 27 December payment preparation (not enabled)
