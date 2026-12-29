@@ -22,7 +22,7 @@ button:disabled{opacity:.6}
 <body>
 <h1>Find UK Business</h1>
 <form id="login"><h2>Administrator sign-in</h2>
-<p>Use your Find UK Business administrator account. Closing or reloading this page signs you out. Use Refresh reviews to update the list while signed in.</p>
+<p>Use your Find UK Business administrator account. Keep this tab open. Opening a new link or reloading the page requires a fresh sign-in. Use Refresh reviews to update the list while signed in.</p>
 <label for="email">Email</label><input type="email" id="email" required autocomplete="username">
 <label for="password">Password</label><input type="password" id="password" required autocomplete="current-password">
 <button>Sign in</button></form>
@@ -145,13 +145,17 @@ async function loadSources(){
 async function api(path,data){
  const headers={apikey:databaseKey,'Content-Type':'application/json'};
  if(token)headers.Authorization='Bearer '+token;
- const response=await fetch(databaseUrl+path,{headers,method:data?'POST':'GET',body:JSON.stringify(data),cache:'no-store',signal:AbortSignal.timeout(15000)});
+ const response=await fetch(databaseUrl+path,{headers,method:data?'POST':'GET',body:JSON.stringify(data),cache:'no-store',signal:AbortSignal.timeout(15000)}).catch(error=>{
+  if(error?.name==='TypeError'&&path.startsWith('/rest/v1/'))throw Error('temporary');
+  throw error;
+ });
  if(!response.ok){
   const issue=await response.json().catch(()=>({}));
   if(path.startsWith('/auth/v1/token?')){
    if(response.status===429)throw Error('limited');
    if(issue?.code==='invalid_credentials'||issue?.error_code==='invalid_credentials')throw Error('credentials');
   }
+  if([429,502,503,504].includes(response.status))throw Error('temporary');
   throw Error(issue.message?.startsWith('All 50 founding')?'full':'failed');
  }
  return response.status===204?null:response.json();
@@ -543,8 +547,19 @@ async function loadReviews(){
  const current=++version;
  notice.textContent='Loading reviews…';
  try{
-  const [queue,reports]=await Promise.all([api('/rest/v1/rpc/trade_dashboard',{}),api('/rest/v1/beta_feedback?select=town,topic,outcome,comments,created_at&order=created_at.desc&limit=100')]);
+  const responses=await Promise.allSettled([api('/rest/v1/rpc/trade_dashboard',{}),api('/rest/v1/beta_feedback?select=town,topic,outcome,comments,created_at&order=created_at.desc&limit=100')]);
   if(current!==version)return;
+  const failures=responses.filter(item=>item.status==='rejected');
+  if(failures.length){
+   const retryable=failures.every(({reason})=>reason?.message==='temporary'||reason?.name==='TimeoutError');
+   if(retryable&&token&&!main.hidden){
+    notice.textContent='Refresh failed. You are seeing the previous list. Check your connection and tap Refresh reviews again before making a decision.';
+    notice.scrollIntoView({block:'nearest'});
+    return;
+   }
+   throw Error('unavailable');
+  }
+  const [queue,reports]=responses.map(item=>item.value);
   const rows=queue.applications;
   byId('waiting').textContent=rows.some(r=>r.blocked)?'':'Nobody waiting.';
   byId('raised').textContent=queue.limits.map(r=>r.town+' · '+r.trade+' — '+r.places).join('\n')||'No increases yet.';
