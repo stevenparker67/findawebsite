@@ -164,6 +164,24 @@ The following scoped checks extend the existing legal/retention item; they do no
 
 - Clarified that Cloudflare and GitHub Pages provide website hosting, delivery and security. The Cloudflare production build and deployed updated admin page establish the current live delivery configuration. The privacy statement now describes the established Ireland adequacy and scoped US transfer registry findings, alongside GitHub’s published framework participation (https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement#data-privacy-framework-dpf). The text does not treat certification as blanket coverage or a signed account-specific DPA. Updated the development draft in commit 61c0af759421fc9c4fb9a79288b636d1554fb7af and staged 4 January version in commit 19946c0416f9cf86a1262ad95873dcc27e418ecd; both read back exactly. The preview remains in place. No runtime logic or billing changes made. The combined retention/transfer/paid-terms item still requires final account-specific and paid-release checks.
 
+### 29 December — implement ongoing retention review in existing schedule
+
+- The existing Daily Review now includes the monthly aggregate retention check on the first working day of each month, starting 4 January 2027. Existing daily run time, review scope and enabled status are unchanged; no new scheduled task, extra alert, email or spending. Record candidate counts, review date, next review date and unresolved exceptions privately in the existing run result. Do not automatically delete, export, approve or modify any records.
+- The following read-only query was checked against actual current schema metadata and successfully planned using PostgreSQL EXPLAIN without ANALYZE. It is the monthly candidate inventory, not a deletion list, and was not re-executed to repeat the 29 December operational baseline. For removed listings without an explicit eligible expiry date, review actual decision/removal evidence separately. Review the status and retention purpose of each candidate before recommending any removal; old review evidence is not automatically disposable.
+```sql
+select
+ (select count(*) from public.businesses where not coalesce(owner_business,false) and approved is false and created_at < now()-interval '90 days') as aged_unpublished_applications,
+ (select count(*) from public.businesses where not coalesce(owner_business,false) and coalesce(guest_until, case when payment_status='paid' then paid_until else free_until end) < now()-interval '90 days') as aged_expired_listings,
+ (select count(*) from private.guest_invites where used_at is null and expires_at<=now()) as expired_unused_invites,
+ (select count(*) from private.listing_report_access where valid_until<=now()) as expired_report_codes,
+ (select count(*) from public.beta_feedback where created_at < now()-interval '180 days') as aged_feedback,
+ (select count(*) from private.discovery_daily where day < (now() at time zone 'Europe/London')::date-90) as aged_discovery_days,
+ (select count(*) from public.business_complaints c where c.status in ('resolved','dismissed') and coalesce((select max(d.created_at) from public.complaint_decision_history d where d.complaint_id=c.id and d.next_status=c.status),c.created_at) < now()-interval '90 days') as aged_closed_complaints,
+ (select count(*) from public.business_review_history where decided_at < now()-interval '90 days') as aged_review_records
+```
+- The official Google terms identify Google LLC as the usual contracting party for UK consumer services; Google's account-region guidance explains that the terms are tied to the account's associated region. The connected business mailbox is an ordinary Gmail account. This narrows the expected receiving entity to Google LLC for a UK-region account, which has the verified UK Extension certification. Sources: https://www.google.co.uk/intl/en/policies/terms/regional.html and https://www.google.co.uk/policies/faq/ and https://policies.google.com/privacy/frameworks?hl=en-GB. The specific account-region settings and actual account terms have not been independently inspected; do not claim those are confirmed, or that the consumer mailbox has a processor DPA.
+- The combined compliance item remains open for the unresolved account-specific/backup and paid terms gates. Completion of the first scheduled review must be evidenced by its actual run; the earlier baseline and query plan do not establish future execution.
+
 ## Paid enrolment release gates (separate from free beta)
 
 Keep the current registration pause and fail-closed webhook. Before any live payment:
