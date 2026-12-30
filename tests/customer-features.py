@@ -162,11 +162,11 @@ with sync_playwright() as pl:
 
     def names():
         return page.locator('#results .business h3').all_text_contents()
-    def save(name): return page.get_by_role('button',name='Favourite: '+name,exact=True)
+    def save(name, saved=False): return page.get_by_role('button',name=('Remove favourite: ' if saved else 'Save favourite: ')+name,exact=True)
     save('Near bakery').click()
     save('Online bakery').click()
     assert '2' in page.inner_text('#show-favourites')
-    assert save('Near bakery').get_attribute('aria-pressed')=='true'
+    assert save('Near bakery', saved=True).get_attribute('aria-pressed')=='true'
     assert set(page.evaluate("JSON.parse(localStorage.getItem('findukbusiness:favourites:v1'))"))=={ids['near'],ids['online']}
     page.reload()
     page.fill('#keyword','unrelated search')
@@ -174,7 +174,7 @@ with sync_playwright() as pl:
     page.get_by_role('heading',name='Near bakery').wait_for()
     assert names()==['Near bakery','Online bakery'],names()
     assert set(page.evaluate('window.qaQueries.at(-1)'))=={ids['near'],ids['online']}
-    save('Near bakery').click()
+    save('Near bakery', saved=True).click()
     page.wait_for_function("document.querySelector('#result-count').textContent==='1 available favourite'")
     assert names()==['Online bakery'],names()
     page.evaluate("window.qaHidden=[window.qaRows.find(r=>r.business_name==='Online bakery').id]")
