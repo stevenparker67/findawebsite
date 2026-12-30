@@ -73,8 +73,10 @@ for page in ('index.html', 'register.html', 'beta.html', 'privacy.html', 'terms.
         html = html.replace(tag + '>', tag + f' integrity="{digest}">')
     (out / page).write_text(html, encoding='utf-8')
     if page == 'index.html':
+        if html.count('<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/dist/umd/supabase.js"></script>') != 1:
+            raise ValueError('Review the pinned Supabase browser SDK and CSP together')
         sources.extend(['https://unpkg.com/leaflet@1.9.4/dist/leaflet.js',
-                        'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2'])
+                        'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/dist/umd/supabase.js'])
     scripts = ' '.join(sources) or "'none'"
     policy = f"script-src {scripts}; object-src 'none'; base-uri 'none'; frame-ancestors 'none'"
     for path in (['/', '/index.html'] if page == 'index.html' else ['/' + page]):
