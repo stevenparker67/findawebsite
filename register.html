@@ -80,7 +80,7 @@ input:not([type=checkbox]):not([type=radio]),select,textarea{border:1px solid #7
 
 <div class="offer">
 <h2>Founding Business application</h2>
-<p>The first 50 eligible small, independent businesses in each area across the UK can receive 12 months of free advertising, subject to verification, approval and availability.</p>
+<p>The first 50 eligible small, independent businesses in each area across the UK can receive 12 months of free advertising, subject to verification, approval and availability. For new local applications, a maximum of two founding places per trade per town is available. The other three standard places are intended for paid advertising when paid sign-ups reopen.</p>
 <p>No card required. No automatic renewal. Limited places available.</p>
 <p>Large companies, corporate groups and national referral networks do not qualify for the free founding offer.</p>
 <p>Paid sign-ups are temporarily paused.</p>
@@ -140,8 +140,8 @@ input:not([type=checkbox]):not([type=radio]),select,textarea{border:1px solid #7
 
 <aside style="margin:16px 0;padding:14px;background:#eff6ff;border-radius:10px">
 <strong>Local advertising places</strong>
-<p>We start with five places per trade in each town. Active listings and applications under review count towards the limit. We may increase it locally.</p>
-<p>Mobile services need room in every town we match to their coverage. If an area is full, submitting joins the free waiting list. No checkout or charge while waiting. We’ll contact you if a place opens. Approval is still required.</p>
+<p>We start with five places per trade in each town: up to two free founding places for new applications, with the other three intended for paid advertising. Existing confirmed reservations are honoured. Active listings and applications with reserved places count towards the limit. We may increase the total locally, but the new founding limit stays at two.</p>
+<p>Mobile services need room in every town we match to their coverage. If the local founding limit or total capacity is reached, submitting joins the free waiting list; it does not reserve a paid place. No checkout or charge while waiting. We’ll contact you if a suitable place opens. Approval is still required.</p>
 <p>Online-only businesses are outside the local trade limit. The separate 12-month founding offer is limited to the first 50 eligible, verified small, independent businesses per main location, subject to approval and availability.</p>
 </aside>
 <p>We use your details to review and manage your application. Your contact email stays private. Approved listing details, optional public telephone number and photo may be shown publicly. Read our <a href="privacy.html">Privacy Policy</a> and <a href="terms.html">Terms and Conditions</a> before applying.</p>
@@ -364,7 +364,7 @@ form.addEventListener("submit", async function(event) {
 const state=await response.json();
 if(state==='waiting'){
   form.reset();
-  message.textContent='You’re on the free waiting list. No payment has been taken. We’ll contact you if a place becomes available. Please don’t apply again.';
+  message.textContent='You’re on the free waiting list because a suitable place is not currently available. No payment has been taken. Paid sign-ups are temporarily paused. We’ll contact you if a suitable place becomes available. Please don’t apply again.';
   message.scrollIntoView({block:'center'});
   return;
 }
