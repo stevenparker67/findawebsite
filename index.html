@@ -326,7 +326,7 @@ async function updateMap(matches) {
       const heading=document.createElement('strong');
       heading.textContent=b.name;
       popup.appendChild(heading);
-      addRoutes(popup,point[0],point[1],b.id);
+      addRoutes(popup,point[0],point[1],b.id,b.name);
       L.marker(point,{icon:businessIcon(false),title:b.name+' · Public premises'}).bindPopup(popup).addTo(pins);
       points.push(point);
       premises++;
@@ -531,7 +531,7 @@ document.getElementById("load-amenities").addEventListener("click", async () => 
       const distanceLabel=document.createElement('p');
       distanceLabel.textContent=miles.toFixed(2)+' miles from map search centre (straight-line)';
       label.appendChild(distanceLabel);
-      addRoutes(label,lat,lon);
+      addRoutes(label,lat,lon,undefined,name.textContent);
       if (typeof place.name === "string" && place.name.trim()) {
         const lookup = document.createElement("a");
         const search = new URL("https://www.google.com/maps/search/");
@@ -571,7 +571,7 @@ document.getElementById("load-amenities").addEventListener("click", async () => 
   }
 });
 let visitorPosition = null;
-function addRoutes(parent,lat,lon,businessId) {
+function addRoutes(parent,lat,lon,businessId,destinationName) {
   if (!Number.isFinite(lat)||!Number.isFinite(lon)||Math.abs(lat)>90||Math.abs(lon)>180) return;
   const routes=document.createElement('div');
   routes.className='route-links';
@@ -588,7 +588,7 @@ function addRoutes(parent,lat,lon,businessId) {
     link.target='_blank';
     link.rel='noopener noreferrer';
     link.textContent=label;
-    link.setAttribute('aria-label',label+' to this pin in Google Maps (opens externally)');
+    link.setAttribute('aria-label',label+' to '+(destinationName||'this pin')+' in Google Maps (opens externally)');
     if(businessId) countTap(link,businessId,'directions');
     routes.appendChild(link);
   }
@@ -747,6 +747,7 @@ function setSaveButton(button,id){
   const saved=favourites.includes(id);
   button.setAttribute('aria-pressed',String(saved));
   button.textContent=saved?'♥ Remove favourite':'♡ Save favourite';
+  button.setAttribute('aria-label',(saved?'Remove favourite: ':'Save favourite: ')+button.dataset.businessName);
 }
 function toggleFavourite(id,button){
   if(favourites.includes(id))favourites=favourites.filter(value=>value!==id);
@@ -949,8 +950,9 @@ function showBatch(){
  const batch=matches.slice(shown,shown+5);
  shown+=batch.length;
  batch.forEach(b => {
-  const card = document.createElement("div");
+  const card = document.createElement("article");
   card.className = "business";
+  card.setAttribute('aria-label',b.name);
 
   if (/^photo:[0-9a-f-]{36}$/i.test(b.image || '')) {
     const img = new Image();
@@ -1012,6 +1014,7 @@ if (b.founding_business === true) {
       link.target = "_blank";
       link.rel = "noopener noreferrer";
       link.textContent = "Visit website";
+      link.setAttribute("aria-label", "Visit website for "+b.name+" (opens in a new tab)");
       link.addEventListener('click',()=>recordWebsiteClick(b.id));
       link.addEventListener('auxclick',e=>{if(e.button===1)recordWebsiteClick(b.id)});
       card.appendChild(link);
@@ -1024,7 +1027,7 @@ if (b.founding_business === true) {
       distance.textContent = distanceMiles(b.map_latitude,b.map_longitude).toFixed(1) + " miles away (straight-line)";
       card.appendChild(distance);
     }
-    addRoutes(card,b.map_latitude,b.map_longitude,b.id);
+    addRoutes(card,b.map_latitude,b.map_longitude,b.id,b.name);
     const routeNote = document.createElement("small");
     routeNote.textContent = "Google Maps may label a nearby business. Confirm the destination before travelling.";
     card.appendChild(routeNote);
@@ -1049,13 +1052,14 @@ if (b.founding_business === true) {
     countTap(call,b.id,'phone');
     call.href = "tel:" + b.public_phone.replace(/[^+0-9]/g, "");
     call.textContent = "Call business";
+    call.setAttribute("aria-label", "Call business: "+b.name);
     call.style.cssText = "display:block;margin-top:12px;";
     card.appendChild(call);
   }
   if(validListingId(b.id)){
     const button=document.createElement('button'),id=b.id.toLowerCase();
     button.type='button';button.className='save-business';
-    button.setAttribute('aria-label','Favourite: '+b.name);
+    button.dataset.businessName=b.name;
     setSaveButton(button,id);
     button.addEventListener('click',()=>toggleFavourite(id,button));
     card.appendChild(button);
