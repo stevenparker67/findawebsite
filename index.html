@@ -98,6 +98,7 @@ footer {
 /* Keyboard focus remains visible on both light and dark backgrounds. */
 a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,summary:focus-visible{outline:3px solid #102b46;outline-offset:2px;box-shadow:0 0 0 2px #fff}
 input:not([type=checkbox]):not([type=radio]),select,textarea{border:1px solid #73879a}
+.results #result-count:focus{outline:3px solid #102b46;outline-offset:4px;scroll-margin-top:16px}
 .skip-link{position:absolute;left:12px;top:-80px;background:white;color:#102b46;padding:12px;z-index:10000;border-radius:6px}.skip-link:focus{top:12px}
 @media(max-width:380px){.category-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.business{padding:16px}}
 </style>
@@ -119,13 +120,13 @@ input:not([type=checkbox]):not([type=radio]),select,textarea{border:1px solid #7
   
 
   <div class="search">
-    <input id="keyword" aria-label="What are you looking for?" placeholder="What are you looking for?">
-    <input id="location" aria-label="Town or location (optional)" placeholder="Location (optional)">
+    <input id="keyword" enterkeyhint="search" aria-label="What are you looking for?" placeholder="What are you looking for?">
+    <input id="location" enterkeyhint="search" aria-label="Town or location (optional)" placeholder="Location (optional)">
+    <button type="button" id="search-directory" aria-controls="results">Search businesses</button>
     <button type="button" id="use-location" style="background:white;color:#183047;border:1px solid #ccd5df;">Show distance from my location</button>
     <p id="distance-status" role="status"></p>
 <label for="nearby-radius" style="display:block;text-align:left;">Distance to public premises</label><select id="nearby-radius" disabled style="width:100%;padding:12px;"><option value="">Any distance</option><option value="0.5">Within half a mile</option><option value="1">Within 1 mile</option><option value="5">Within 5 miles</option><option value="10">Within 10 miles</option><option value="25">Within 25 miles</option><option value="50">Within 50 miles</option></select><p style="font-size:13px;">Distances are approximate straight-line distances, not journey lengths. With your location, public premises appear nearest first. Listings without verified public coordinates do not match a premises distance filter. Mobile services match listed towns and supported regions. Try a town and county for shared names, e.g. Ashford, Kent. Coverage is incomplete; online businesses remain nationwide.</p>
     <label style="display:block;text-align:left;"><input id="only-24" type="checkbox" style="width:auto;"> 24-hour services only</label>
-    <button id="search-directory">Search businesses</button>
     <button type="button" style="background:white;color:#183047;border:1px solid #ccd5df;" id="reset-directory">Clear search</button>
   </div>
 </section>
@@ -139,7 +140,7 @@ input:not([type=checkbox]):not([type=radio]),select,textarea{border:1px solid #7
     <button type="button" id="clear-favourites" hidden>Clear all favourites on this device</button>
     <button type="button" id="remove-unavailable" hidden>Remove unavailable favourites</button>
   </div>
-  <p id="result-count" role="status" style="color:#526477;"></p>
+  <p id="result-count" role="status" tabindex="-1" style="color:#526477;"></p>
   <div id="results"></div>
 </section>
 <section style="max-width:900px;margin:auto;padding:20px;" aria-labelledby="map-heading">
@@ -851,7 +852,14 @@ function resetViews(){
  for(const timer of visibleCards.values())clearTimeout(timer);
  visibleCards.clear();
 }
-async function searchBusinesses(favouriteMode=false) {
+async function searchBusinesses(favouriteMode=false, revealResults=false) {
+  const searchOrigin = document.activeElement;
+  const revealSearchResults = () => {
+    if (!revealResults || (document.activeElement !== searchOrigin && document.activeElement !== document.body)) return;
+    const status = document.getElementById("result-count");
+    status.focus({preventScroll:true});
+    status.scrollIntoView({block:"start",behavior:"auto"});
+  };
   savedOnly=favouriteMode===true;
   unavailableIds=[];
   refreshFavouriteControls();
@@ -896,6 +904,7 @@ const covers = window.serviceAreas?.matcher(location) ||
     document.getElementById("results").replaceChildren();
     document.getElementById("result-count").textContent = "Businesses could not be loaded. Please try searching again.";
     document.getElementById("map-status").textContent = "Business locations could not be loaded.";
+    revealSearchResults();
     return;
   }
   const matches = (data || []).map(b => ({
@@ -1081,19 +1090,20 @@ if (b.founding_business === true) {
  }
 }
 showBatch();
+revealSearchResults();
 }
 
 for (const id of ["keyword", "location"]) {
   document.getElementById(id).addEventListener("keydown", event => {
     if (event.key === "Enter" && !event.isComposing) {
       event.preventDefault();
-      searchBusinesses();
+      searchBusinesses(false,true);
     }
   });
 }
 
 document.getElementById("result-count").textContent = "Choose a category or search to discover businesses.";
-document.getElementById("search-directory").addEventListener("click", () => { searchBusinesses() });
+document.getElementById("search-directory").addEventListener("click", () => { searchBusinesses(false,true) });
 document.getElementById("reset-directory").addEventListener("click", () => { document.getElementById('keyword').value='';document.getElementById('location').value='';selectCategory('');document.getElementById('only-24').checked=false;document.getElementById('nearby-radius').value='';searchBusinesses(); });
 </script>
 <footer style="background:#102c42;color:white;text-align:center;padding:25px;">

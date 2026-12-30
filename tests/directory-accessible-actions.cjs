@@ -5,7 +5,7 @@ const source=fs.readFileSync(process.argv[2]||path.join(__dirname,'..','index.ht
 const script=[...source.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/g)].map(x=>x[1]).find(x=>x.includes('function showBatch'));
 assert.ok(script);new Function(script);
 const part=(a,b)=>{const start=script.indexOf(a),end=script.indexOf(b,start);assert.ok(start>=0&&end>start);return script.slice(start,end)};
-const code=[part('function addRoutes(','function milesBetween('),part('function setSaveButton(','favouritesButton.addEventListener'),part('let shown=0;','showBatch();\n}')+'showBatch();'].join('\n');
+const code=[part('function addRoutes(','function milesBetween('),part('function setSaveButton(','favouritesButton.addEventListener'),part('let shown=0;','showBatch();\nrevealSearchResults();')+'showBatch();'].join('\n');
 class Node {
  constructor(tag){this.tagName=tag;this.children=[];this.attributes={};this.dataset={};this.style={};this._text='';}
  set textContent(v){this._text=v} get textContent(){return this._text}
@@ -38,3 +38,13 @@ for(let i=1;i<=5;i++){
 results.children.at(-1).onclick();assert.equal(document.activeElement.getAttribute('aria-label'),'Example Business 6');
 assert.equal(document.activeElement.tagName,'article');
 console.log('PASS: five sets of distinct action names, preserved website/telephone targets, favourite states and focus after Show more; DOM fixture, not a real screen reader.');
+
+// Exercise the actual result-reveal helper without a real assistive technology.
+const revealBody=part('  const searchOrigin = document.activeElement;','  savedOnly=favouriteMode===true;');
+const makeReveal=new Function('revealResults',revealBody+'return revealSearchResults;');
+const origin=new Node('input'),other=new Node('button'),status=new Node('p');
+let scrolled=false;status.scrollIntoView=options=>{assert.equal(options.block,'start');scrolled=true};document.getElementById=id=>{assert.equal(id,'result-count');return status};document.body=new Node('body');document.activeElement=origin;
+makeReveal(true)();assert.equal(document.activeElement,status);assert.ok(scrolled);
+scrolled=false;document.activeElement=origin;const delayed=makeReveal(true);document.activeElement=other;delayed();assert.equal(document.activeElement,other);assert.equal(scrolled,false);
+document.activeElement=origin;makeReveal(false)();assert.equal(document.activeElement,origin);assert.equal(scrolled,false);
+console.log('PASS: explicit search reveals and focuses results; unrelated/background searches and changed focus do not interrupt the user.');
