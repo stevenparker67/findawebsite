@@ -36,7 +36,7 @@ button:disabled{opacity:.6}
 </details>
 <button id="refresh">Refresh reviews</button>
 <h2 id="applications-heading">Business applications</h2>
-<p>Newest applications first. Check the first town carefully. Spelling determines which group of 50 applies. All online applicants share UK Online. Founding approval starts 12 months free. Paid listings keep their existing payment terms. Decisions are recorded and final here.</p>
+<p>Newest applications first. Check the first town carefully. Spelling determines which group of 50 applies. All online applicants share UK Online. New local applications have two founding places per trade per town; existing confirmed reservations are honoured. Founding approval starts 12 months free. Paid listings keep their existing payment terms. Decisions are recorded and final here.</p>
 <div id="applications"></div>
 <details id="invitations" style="margin:1rem 0">
 <summary style="cursor:pointer;font-weight:700;font-size:1.2rem">Invite a friend</summary>
@@ -81,7 +81,7 @@ button:disabled{opacity:.6}
 <div id="notices"></div>
 </details>
 <h2>Local advertising limits</h2>
-<p>Five places per trade per town by default. A mobile business counts once in each matched town. Active listings and pending reservations use places. The 50 founding places per main location are separate.</p>
+<p>Five places per trade per town by default: up to two new founding places and normally three intended for paid listings. Existing confirmed reservations are honoured. A mobile business counts once in each matched town. Active listings and pending reservations use places. The 50 founding places per main location are separate. Raising the total does not raise the two-place founding limit.</p>
 <form id="capacity">
 <label>Town or city<input id="cap-town" required maxlength="100" placeholder="Dartford"></label>
 <label>Trade<input id="cap-trade" required maxlength="100" placeholder="Catering"></label>
@@ -293,7 +293,7 @@ cap.onsubmit=async event=>{
   const data=await api('/rest/v1/rpc/trade_dashboard',{p_town:town,p_trade:trade,p_limit:null});
   if(seq!==capVersion)return;
   checked=data;
-  capInfo.textContent=data.town+' · '+data.trade+' — '+data.taken+' of '+data.places+' places in use. '+data.waiting+' waiting across this area.';
+  capInfo.textContent=data.town+' · '+data.trade+' — '+data.taken+' of '+data.places+' places in use. '+data.waiting+' waiting across this area.'+(Number.isInteger(data.founding_taken)?' Founding places used or reserved: '+data.founding_taken+' (new maximum: '+data.founding_cap+').'+(data.founding_taken>data.founding_cap?' Earlier reservations honoured.':''):'');
   total.min=String(data.places+1);total.value=total.min;panel.hidden=false;
  }catch{if(seq===capVersion)capInfo.textContent='Could not check places. Sign in again.';}
 };
