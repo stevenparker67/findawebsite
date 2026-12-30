@@ -48,3 +48,15 @@ makeReveal(true)();assert.equal(document.activeElement,status);assert.ok(scrolle
 scrolled=false;document.activeElement=origin;const delayed=makeReveal(true);document.activeElement=other;delayed();assert.equal(document.activeElement,other);assert.equal(scrolled,false);
 document.activeElement=origin;makeReveal(false)();assert.equal(document.activeElement,origin);assert.equal(scrolled,false);
 console.log('PASS: explicit search reveals and focuses results; unrelated/background searches and changed focus do not interrupt the user.');
+
+// Mobile native Search submission dismisses the active input synchronously, before network work.
+assert.match(source, /<form id="directory-search-form" role="search"/);
+assert.match(source, /<button type="submit" id="search-directory"/);
+const submitBody=part('document.getElementById("directory-search-form").addEventListener','document.getElementById("result-count").textContent = "Choose a category');
+const keyword=new Node('input'),location=new Node('input'),button=new Node('button'),form=new Node('form');
+keyword.blur=location.blur=()=>{document.activeElement=document.body};
+document.getElementById=id=>({'directory-search-form':form,keyword,location}[id]);
+let initiatedAt,prevented;
+new Function('document','searchBusinesses',submitBody)(document,(f,r)=>{assert.equal(f,false);assert.equal(r,true);initiatedAt=document.activeElement});
+for(const target of [keyword,location,button]){document.activeElement=target;prevented=false;form.submit({preventDefault(){prevented=true}});assert.ok(prevented);assert.equal(initiatedAt,target===button?button:document.body);}
+console.log('PASS: native search form dismisses active search input before starting asynchronous search, without blurring the button.');

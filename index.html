@@ -120,9 +120,11 @@ input:not([type=checkbox]):not([type=radio]),select,textarea{border:1px solid #7
   
 
   <div class="search">
+    <form id="directory-search-form" role="search" aria-label="Find businesses">
     <input id="keyword" enterkeyhint="search" aria-label="What are you looking for?" placeholder="What are you looking for?">
     <input id="location" enterkeyhint="search" aria-label="Town or location (optional)" placeholder="Location (optional)">
-    <button type="button" id="search-directory" aria-controls="results">Search businesses</button>
+    <button type="submit" id="search-directory" aria-controls="results">Search businesses</button>
+    </form>
     <button type="button" id="use-location" style="background:white;color:#183047;border:1px solid #ccd5df;">Show distance from my location</button>
     <p id="distance-status" role="status"></p>
 <label for="nearby-radius" style="display:block;text-align:left;">Distance to public premises</label><select id="nearby-radius" disabled style="width:100%;padding:12px;"><option value="">Any distance</option><option value="0.5">Within half a mile</option><option value="1">Within 1 mile</option><option value="5">Within 5 miles</option><option value="10">Within 10 miles</option><option value="25">Within 25 miles</option><option value="50">Within 50 miles</option></select><p style="font-size:13px;">Distances are approximate straight-line distances, not journey lengths. With your location, public premises appear nearest first. Listings without verified public coordinates do not match a premises distance filter. Mobile services match listed towns and supported regions. Try a town and county for shared names, e.g. Ashford, Kent. Coverage is incomplete; online businesses remain nationwide.</p>
@@ -1093,17 +1095,16 @@ showBatch();
 revealSearchResults();
 }
 
-for (const id of ["keyword", "location"]) {
-  document.getElementById(id).addEventListener("keydown", event => {
-    if (event.key === "Enter" && !event.isComposing) {
-      event.preventDefault();
-      searchBusinesses(false,true);
-    }
-  });
-}
+// Native form submission supports the mobile keyboard Search action as well as the button.
+// Dismiss an active search keyboard before the asynchronous request; preserve any later focus change.
+document.getElementById("directory-search-form").addEventListener("submit", event => {
+  event.preventDefault();
+  const active = document.activeElement;
+  if (active === document.getElementById("keyword") || active === document.getElementById("location")) active.blur();
+  searchBusinesses(false,true);
+});
 
 document.getElementById("result-count").textContent = "Choose a category or search to discover businesses.";
-document.getElementById("search-directory").addEventListener("click", () => { searchBusinesses(false,true) });
 document.getElementById("reset-directory").addEventListener("click", () => { document.getElementById('keyword').value='';document.getElementById('location').value='';selectCategory('');document.getElementById('only-24').checked=false;document.getElementById('nearby-radius').value='';searchBusinesses(); });
 </script>
 <footer style="background:#102c42;color:white;text-align:center;padding:25px;">
