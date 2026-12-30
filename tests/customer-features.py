@@ -13,7 +13,7 @@ areas = (root/'service-areas.js').read_bytes()
 script = html.split('<script>',1)[1].split('</script>',1)[0].encode()
 digest = lambda data: 'sha256-'+base64.b64encode(hashlib.sha256(data).digest()).decode()
 html = html.replace('<script src="service-areas.js?v=1">',f'<script src="service-areas.js?v=1" integrity="{digest(areas)}">')
-policy=f"script-src '{digest(script)}' '{digest(areas)}' https://unpkg.com/leaflet@1.9.4/dist/leaflet.js https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2; object-src 'none'; base-uri 'none'; frame-ancestors 'none'"
+policy=f"script-src '{digest(script)}' '{digest(areas)}' https://unpkg.com/leaflet@1.9.4/dist/leaflet.js https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/dist/umd/supabase.js; object-src 'none'; base-uri 'none'; frame-ancestors 'none'"
 ids={key:f'70000000-0000-4000-8000-{i:012d}' for i,key in enumerate(('near','medium','far','online','mobile'),1)}
 def row(key,name,kind,lat=None,lon=None):
     return dict(id=ids[key],business_name=name,category='Bakery',location='UK Online' if kind=='online' else 'Testville',business_type=kind,description='Synthetic example',website='https://example.org',map_latitude=lat,map_longitude=lon)
