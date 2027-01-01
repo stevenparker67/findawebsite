@@ -100,6 +100,20 @@ jobs:
               p.select_option('#nearby-radius',index=1)
               p.click('#reset-directory')
               assert not p.input_value('#keyword') and not p.input_value('#nearby-radius')
+              # Opening privacy preferences must show controls beside the footer, not jump to the top.
+              p.get_by_role('button',name='No thanks',exact=True).click()
+              settings=p.get_by_role('button',name='Visit statistics settings',exact=True)
+              settings.scroll_into_view_if_needed()
+              settings.click()
+              assert settings.get_attribute('aria-expanded')=='true'
+              assert p.evaluate("document.querySelector('#visit-statistics-options').previousElementSibling.textContent==='Visit statistics settings'")
+              assert p.get_by_text('Current choice: Not allowed',exact=True).is_visible()
+              assert p.evaluate("document.querySelector('#visit-statistics-options').shadowRoot.activeElement.id==='yes'")
+              assert p.evaluate("(()=>{const r=document.querySelector('#visit-statistics-options').shadowRoot.querySelector('aside').getBoundingClientRect();return r.top>=0 && r.bottom<=innerHeight})()")
+              p.get_by_role('button',name='No thanks',exact=True).click()
+              assert settings.get_attribute('aria-expanded')=='false'
+              assert settings.evaluate('(e)=>document.activeElement===e')
+              assert p.evaluate('window.findUKDiscovery()===undefined')
              if page=='beta':
               p.fill('#town','Dartford');p.select_option('#topic','map');p.select_option('#outcome','suggestion');p.click('#feedback button')
               assert 'describe' in p.inner_text('#result')
